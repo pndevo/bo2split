@@ -115,6 +115,28 @@ void ShadowCgSwapIn(uint8_t* cg, int slot) {
         if (ReadIniInt(L"p2_hud_score", 1))
             *(int*)(cg + engine::kCgClientInfo + p1 * engine::kClientInfoSize + 0x94) =
                 *(const int*)(g_cgSave + engine::kCgClientInfo + p1 * engine::kClientInfoSize + 0x94);
+        // The kept slot also takes player 1's last stand state: +0x53c the time the last stand
+        // started, +0x558 being revived. CG_SetNextSnap (0x00514670) fills them from the client
+        // states of the snapshot (+0x74 and +0x7c of a state), and the revive icons (0x004ada70)
+        // draw from them. Player 1's own snapshot carries no last stand time for player 1, so its
+        // block has none either, and a shadow player would get no icon over a downed player 1.
+        // The pass's own client gets player 1's state from the server: the client states of its
+        // current snapshot (cl+0x50; count at dword 0xa8b, first index at dword 0xa8f) lie in
+        // the ring of the client block (pointer at dword 6, size at dword 7, 0x120 per state,
+        // client number at +0), as CL_GetSnapshot (0x005450d0) reads them.
+        const uint32_t* cl = (const uint32_t*)ShadowViewCl();
+        const int* snap = cl ? (const int*)((const uint8_t*)cl + engine::kClSnapshot) : nullptr;
+        if (snap && snap[0] && cl[6] && cl[7]) {
+            int count = snap[0xa8b] < 18 ? snap[0xa8b] : 18;
+            for (int i = 0; i < count; ++i) {
+                const int* state = (const int*)(cl[6] + (uint32_t)(snap[0xa8f] + i) % cl[7] * 0x120);
+                if (state[0] != p1) continue;
+                int* info = (int*)(cg + engine::kCgClientInfo + p1 * engine::kClientInfoSize);
+                info[0x53c / 4] = state[0x74 / 4];
+                info[0x558 / 4] = state[0x7c / 4];
+                break;
+            }
+        }
     }
     // The vision sets (the colour grading of the view: the settings of the sets in use, their
     // names and blend weights) are player 1's in every pass. The game's client scripts switch

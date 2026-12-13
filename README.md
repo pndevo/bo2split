@@ -86,7 +86,7 @@ There are two ways to put it there.
 
 If the file is missing in offline mode, the mod says so in a message at the start, offers to open this section in the browser, and does not open the lobby. Background: [issue #7](https://github.com/pndevo/bo2split/issues/7).
 
-The mod writes `bo2ss.log` into the same folder. It is the file to attach to a bug report.
+The mod writes `bo2ss.log` into the same folder. It is the file to attach to a bug report. Every start of the game begins the file anew and keeps the one before as `bo2ss.previous.log`.
 
 ## Start a match
 

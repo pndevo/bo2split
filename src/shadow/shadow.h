@@ -116,8 +116,8 @@ extern volatile bool g_p2WeapPrevPending, g_viewWeapPrev[3];
 // One hook table per file of the view passes: view.cpp, playerstate.cpp, entities.cpp,
 // predict.cpp, scene.cpp.
 extern const Detour kViewHooks[13];
-extern const Detour kViewPsHooks[2];
-extern const Detour kViewEntityHooks[8];
+extern const Detour kViewPsHooks[3];
+extern const Detour kViewEntityHooks[9];
 extern const Detour kViewPredictHooks[5];
 extern const Detour kViewSceneHooks[4];
 extern const BytePatch kViewLoopPatches[10];
@@ -240,6 +240,7 @@ bool LobbyJoinOn();
 int LobbyJoined();        // players 2..4 that joined: 0..3
 int LobbyPad(int player); // pad of player 1..3 (players 2..4), -1 = not joined
 void LobbyFrame();
+void MatchLogFrame();               // the course of the match as lines in the log
 extern const Detour kLobbyHintHook; // "press A to join" line in the lobby (lobby_hint)
 extern const Detour kInputHooks[3];
 // fx.cpp: effect culling against both players' cameras.

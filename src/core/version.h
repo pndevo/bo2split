@@ -2,4 +2,4 @@
 // The update check compares it with the newest release of the project.
 #pragma once
 
-#define BO2SS_VERSION "0.4.0"
+#define BO2SS_VERSION "0.4.1"

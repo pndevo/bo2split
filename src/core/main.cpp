@@ -367,6 +367,7 @@ void OnFrame() {
     PInputFrame();       // logs the device per player when it changes
     ShadowRumbleFrame(); // vibration of the shadow players' pads
     LobbyFrame();        // lobby_join=1: pads join and leave in the lobby
+    MatchLogFrame();     // map, players, downs, round and restart as lines in the log
     // perf_log=1: every 5 s the frame rate, the ini lookups per frame and how many of them
     // went to the file.
     {
@@ -455,6 +456,12 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
     lstrcpynW(logPath, g_gameDir, MAX_PATH);
     lstrcatW(logPath, L"bo2ss.log");
     InitializeCriticalSection(&g_logLock);
+    // The log of the start before this one stays as bo2ss.previous.log: a player who starts the
+    // game again after a fault still has the log of the session that showed it.
+    wchar_t previousPath[MAX_PATH];
+    lstrcpynW(previousPath, g_gameDir, MAX_PATH);
+    lstrcatW(previousPath, L"bo2ss.previous.log");
+    MoveFileExW(logPath, previousPath, MOVEFILE_REPLACE_EXISTING);
     g_log = _wfsopen(logPath, L"w", _SH_DENYNO); // readable while the game runs
     Log("bo2ss build 2 %s loaded into %ls", DevVariant(), exe);
     Log("version v" BO2SS_VERSION);
