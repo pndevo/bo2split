@@ -23,6 +23,10 @@ constexpr int kClPauseMark =
 
 // --- playerState ---
 constexpr size_t kPlayerStateSize = 0x2a08;
+constexpr int kPsPmType = 4; // int, the movement type: 0 = plays, kPmTypeLastStand = down
+constexpr int kPmTypeLastStand = 7;
+constexpr int kPmTypeRevived = 8;              // down, while another player revives it
+constexpr int kPsHealth = 0x238;               // int
 constexpr int kPsOtherFlags = 0x18;            // int, bits: 1 = takes no damage, kPofFollow, 4 = a player
 constexpr int kPofFollow = 2;                  // the playerState is a copy of the player this client watches
 constexpr int kPsOrigin = 0x28;                // vec3

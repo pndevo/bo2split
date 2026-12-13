@@ -6,6 +6,13 @@ To release: rename the section "Unreleased" to the new version (`## v1.2.3`), ad
 
 ## Unreleased
 
+## v0.4.1
+
+- Fixed: when player 1 was down, players 2, 3 and 4 saw no revive icon over it. The icon now shows in their views as it does for every other downed player, and turns white while somebody revives player 1.
+- Fixed: texts the game puts on one player's screen showed for the wrong players. "<name> is reviving you", meant for a downed player 1, stood in every view, and a player 2, 3 or 4 did not get its own ("Reviving" while it revives somebody, "<name> is reviving you" while it is revived). Each view now shows the texts of its own player.
+- The log says more about the match, for bug reports: lines that begin with `[match]` name the map, the start location and the game mode, each player that comes in or leaves, each player that goes down, gets up or stops playing, the round, a restart and the end of the match.
+- The log of the start before the current one is kept as `bo2ss.previous.log`. Before, starting the game again erased the log of the session that had shown a fault.
+
 ## v0.4.0
 
 - **For the game with its update of 10 December 2026** (Steam build 26246213). Steam installs that update by itself as soon as it is online, and the versions up to v0.3.2 do nothing on the updated game. This version works on the updated game only; on the game before the update keep v0.3.2. The version number in the game's main menu is the same for both, the README says how to tell them apart.

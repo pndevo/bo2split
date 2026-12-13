@@ -3,7 +3,7 @@ title: Diagnostics
 kind: reference
 description: How to read bo2ss.log for a bug report, and the switches that are not in bo2ss.ini - the fix switches that turn single parts of the mod on and off, the experimental switches and the diagnostic switches that write extra lines to the log.
 status: active
-updated: 2026-11-23
+updated: 2026-12-13
 ---
 
 # Diagnostics
@@ -12,7 +12,7 @@ This document is for tracking down a problem. The settings a player changes are 
 
 ## Reading bo2ss.log
 
-The mod writes `bo2ss.log` into the game folder, next to `bo2ss.ini`. The file is started anew every time the game starts, so copy it before you start the game again. Every line begins with the time in milliseconds since the computer started, in square brackets. Attach the whole file to a bug report, together with your `bo2ss.ini`, and say which map and how many players were in the match.
+The mod writes `bo2ss.log` into the game folder, next to `bo2ss.ini`. The file is started anew every time the game starts; the log of the start before stays next to it as `bo2ss.previous.log`. A fault shows in the log of the session it happened in: if you have started the game once since, that is `bo2ss.previous.log`, and after a second start it is gone. Every line begins with the time in milliseconds since the computer started, in square brackets. Attach the whole file to a bug report, together with your `bo2ss.ini`, and say which map and how many players were in the match.
 
 **The first lines** say whether the mod could work at all:
 
@@ -36,6 +36,17 @@ The mod writes `bo2ss.log` into the game folder, next to `bo2ss.ini`. The file i
 5. `[p2] ps swap: commandTime ...`: the second view runs on the second player's own state. From here the split is up.
 
 A match that never gets past step 3 or 4 is the typical bug report: say which line was the last one.
+
+**The course of the match** is in the lines that begin with `[match]`:
+
+| Line | What it tells |
+|---|---|
+| `[match] start: map zm_transit, start location town, game mode zstandard` | A match was loaded, and on what. |
+| `[match] player 2: in the match (connection state 5, before 3)` | A player came into the match. `not connected` means it left. |
+| `[match] player 1 is down (move type 7, before 0, health 100)` | A player went down. `is down and being revived` means somebody revives it; `plays` means it plays (again); `does not play` means it is dead, watches another player, or is held while the match is paused or starts. |
+| `[match] round 3` | The round changed. |
+| `[match] restart (server id 17, before 16)` | The match was restarted. |
+| `[match] end: the server stopped` | The match is over and the game is back in the menus. |
 
 **Lines that point to a fault:**
 
