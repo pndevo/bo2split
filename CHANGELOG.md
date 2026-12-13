@@ -6,8 +6,10 @@ To release: rename the section "Unreleased" to the new version (`## v1.2.3`), ad
 
 ## Unreleased
 
+## v0.3.2
+
 - Fixed: on TranZit, players 2, 3 and 4 slid slowly towards the back of the driving bus until they stood at its back wall. They now stay where they stand, as player 1 does.
-- Fixed: the muzzle flash of some weapons of a player 2, 3 or 4 showed at player 1's weapon and not at its own. Seen with the upgraded FN FAL: a burst of player 2 put a cloud in front of player 1's gun.
+- Fixed: the muzzle flash of some weapons of a player 2, 3 or 4 showed at player 1's weapon and not at its own. Seen with the upgraded FN FAL: a burst of player 2 put a cloud in front of player 1's gun. In some matches the flash of such a weapon is still missing for that player; only the light of the shot shows.
 - Fixed: on TranZit, two of the views turned grey with only the HUD left as soon as a player 2, 3 or 4 was dead and watched another player, the view of a living player among them. Every view keeps its picture now.
 - Fixed: the muzzle flash of some weapons of player 1 showed at the weapon of another player, in every other view, and for some not in player 1's own view. Seen with the Python and the Saiga-12.
 - Fixed: when player 1 was stunned (a burning zombie exploding next to it, a stun grenade), every view showed the blurred, shaking picture, and a stunned player 2, 3 or 4 saw nothing of its own stun. The stun now shows in the view of the stunned player only. A player 2, 3 or 4 does not get the sound of its stun yet.
