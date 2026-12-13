@@ -466,6 +466,32 @@ static void __cdecl HookDrawOverheadNames(int lc) {
     memcpy(slot, saved, engine::kCentSize);
 }
 static const uint8_t kProDrawOverheadNames[] = {0xa1, 0xf0, 0xd2, 0xfb, 0x00, 0x85, 0xc0};
+// The revive icons (0x004ada70, cdecl(lc)): for every client the function reads the entity slot
+// of that number and draws the icon over a player in last stand when the slot is in the
+// snapshot (cent+0x378 bit 2), its client (cent+0x2cf) is not the view's own (cg->clientNum)
+// and it is a player (cent+0x2b4 == 1); the place is the slot's origin (cent+0x2c) plus a height
+// by stance (cent+0x160). The server never sends player 1 to itself, so player 1's slot is not
+// in the snapshot and a shadow player would see no icon over a downed player 1. In a shadow pass
+// the slot holds player 1's body entity (g_p1BodyEnt) with that bit for the duration of the draw.
+typedef void(__cdecl* DrawReviveIcons_t)(int);
+static DrawReviveIcons_t oDrawReviveIcons;
+static void __cdecl HookDrawReviveIcons(int lc) {
+    int p1num = g_p1PredEntValid && g_p1PoseValid ? *(const int*)(g_p1BodyEnt + 0x1dc) : -1;
+    uint8_t* cents = *(uint8_t**)engine::kCgEntities;
+    if (!(lc == 0 && g_inRenderViews && g_viewPass >= 1 && g_cgSwapped && cents && p1num >= 0 && p1num < 18 &&
+          ReadIniInt(L"p2_show_p1", 1))) {
+        oDrawReviveIcons(lc);
+        return;
+    }
+    __declspec(align(16)) static uint8_t saved[engine::kCentSize];
+    uint8_t* slot = cents + p1num * engine::kCentSize;
+    memcpy(saved, slot, engine::kCentSize);
+    memcpy(slot, g_p1BodyEnt, engine::kCentSize);
+    *(uint32_t*)(slot + 0x378) |= 2;
+    oDrawReviveIcons(lc);
+    memcpy(slot, saved, engine::kCentSize);
+}
+static const uint8_t kProDrawReviveIcons[] = {0x81, 0xec, 0xb0, 0x00, 0x00, 0x00, 0x56};
 
 const Detour kViewEntityHooks[] = {
     {"CG_ScanForCrosshairEntity (a shadow player's trace skips its own body)", 0x004b3580, kProCrosshairScan,
@@ -480,6 +506,8 @@ const Detour kViewEntityHooks[] = {
      sizeof(kProCgAdvanceEntityAnims), (void*)HookCgAdvanceEntityAnims, (void**)&oCgAdvanceEntityAnims},
     {"CG_DrawOverheadNames (second pass: player 1's tag instead of player 2's own)", 0x004b3d20, kProDrawOverheadNames,
      sizeof(kProDrawOverheadNames), (void*)HookDrawOverheadNames, (void**)&oDrawOverheadNames},
+    {"Revive icons (a shadow player sees the icon over a downed player 1)", 0x004ada70, kProDrawReviveIcons,
+     sizeof(kProDrawReviveIcons), (void*)HookDrawReviveIcons, (void**)&oDrawReviveIcons},
     {"CG_Player (diagnostics p2_body_trace)", 0x004e95f0, kProCgPlayer, sizeof(kProCgPlayer), (void*)HookCgPlayer,
      (void**)&oCgPlayer},
     {"R_AddDObjToScene (diagnostics p2_body_trace)", 0x004106d0, kProAddDObjToScene, sizeof(kProAddDObjToScene),

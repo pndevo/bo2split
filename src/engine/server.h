@@ -19,8 +19,14 @@ constexpr uintptr_t kGEntities = 0x0210f640;       // g_entities, 0x31c bytes pe
 constexpr uintptr_t kAiDisableSpawnDvarPtr = 0x022868bc; // dvar* ai_disableSpawn
 constexpr uintptr_t kDlcLoadedMask = 0x0250e07c;         // mask of the loaded content packs
 constexpr uintptr_t kSvTime = 0x0283c030;                // svs.time (server frame time, ms)
-constexpr uintptr_t kSvClients = 0x0283c040;             // client_t* svs.clients, stride 0x4e180
-constexpr uintptr_t kMapCount = 0x02885210;              // map table: count
+constexpr int kGEntitySize = 0x31c;
+constexpr uintptr_t kRoundsPlayed = 0x02289990;   // int, low byte: the round the zombie scripts set (setroundsplayed)
+constexpr uintptr_t kSvClients = 0x0283c040;      // client_t* svs.clients, stride 0x4e180
+constexpr int kSvClientSize = 0x4e180;            // the connection state is the first dword: 0 free, 5 in the match
+constexpr uintptr_t kUiMapnameDvar = 0x0286dd44;  // dvar* ui_mapname (string)
+constexpr uintptr_t kUiGametypeDvar = 0x0286de40; // dvar* ui_gametype (string)
+constexpr uintptr_t kUiZmMapStartLocationDvar = 0x028a6498; // dvar* ui_zm_mapstartlocation (string)
+constexpr uintptr_t kMapCount = 0x02885210;                 // map table: count
 constexpr uintptr_t kMapTable =
     0x02885218; // map table: 0x130 bytes per map (name +0, load name +0x20, content pack index +0x6c)
 constexpr uintptr_t kWeaponDefs =

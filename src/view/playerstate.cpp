@@ -312,6 +312,21 @@ static __declspec(naked) void HookDraw2D() {
     }
 }
 static const uint8_t kProDraw2D[] = {0x83, 0xec, 0x08, 0x56, 0x8b, 0x35, 0x5c, 0xf7, 0x05, 0x01};
+// The HUD elements of the game's scripts (0x004ca700, cdecl(lc, layer): a text such as
+// "<name> is reviving you", an icon a script puts on the screen) are read from the playerState
+// of the cgame's snapshot. The 2D draw above draws one layer of them; the other layer is drawn
+// by the screen update (0x0055af40) after the HUD's roots, outside that call, so in a shadow
+// pass it would show player 1's elements in every view and never the shadow player's own. The
+// snapshot holds the pass's playerState for this call as well.
+typedef void(__cdecl* DrawHudElems_t)(int, int);
+static DrawHudElems_t oDrawHudElems;
+static void __cdecl HookDrawHudElems(int lc, int layer) {
+    bool own = !g_snapPsAt;
+    if (own) Draw2DBegin();
+    oDrawHudElems(lc, layer);
+    if (own) Draw2DEnd();
+}
+static const uint8_t kProDrawHudElems[] = {0xb8, 0x78, 0x11, 0x00, 0x00}; // 5 bytes only: a relative call follows
 // CG_DrawActiveFrame -> 0x00523000 (view origin from the snapshot / predicted playerState,
 // runs after the snapshot processing and the prediction): in the second pass the swap is
 // re-applied here when the predicted playerState no longer holds player 2's origin.
@@ -357,4 +372,6 @@ const Detour kViewPsHooks[] = {
      sizeof(kProCgViewOrigin), (void*)HookCgViewOrigin, (void**)&oCgViewOrigin},
     {"2D draw of a view (the pass's playerState in the snapshot)", 0x004b23c0, kProDraw2D, sizeof(kProDraw2D),
      (void*)HookDraw2D, &oDraw2D},
+    {"script HUD elements (the pass's playerState in the snapshot)", 0x004ca700, kProDrawHudElems,
+     sizeof(kProDrawHudElems), (void*)HookDrawHudElems, (void**)&oDrawHudElems},
 };
