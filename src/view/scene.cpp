@@ -108,12 +108,12 @@ static void __cdecl HookDrawSceneFinal(int* refdef, int a, int b, int c) {
         g_vmSceneIdx = -1;
     }
 }
-// p2_lod_origin=1: the renderer's per-frame view data for the second pass. 0x0041ba60(refdef),
-// called once per CG_DrawActiveFrame (0x0052548b), copies refdef+0x34 into the global LOD
-// parameters 0x03509a54 (the DObj LOD 0x007874a0 -> 0x0043eef0 / 0x0043efc0 measures every
+// p2_lod_origin=1: the renderer's per-frame view data for the second pass. 0x0041ba40(refdef),
+// called once per CG_DrawActiveFrame (0x0052540b), copies refdef+0x34 into the global LOD
+// parameters 0x03509a54 (the DObj LOD 0x00787480 -> 0x0043eed0 / 0x0043efa0 measures every
 // scene entity's distance against that origin, already when the cgame asks for a tag of a
-// just-added DObj) and into 0x03458770, and runs two more refdef consumers (0x00413340,
-// 0x004115e0). In the second pass the refdef still holds player 1's eye at that point: with
+// just-added DObj) and into 0x03458770, and runs two more refdef consumers (0x00413320,
+// 0x004115c0). In the second pass the refdef still holds player 1's eye at that point: with
 // the players far apart every DObj near player 2 would get LOD -1 (scene entity +0x4c = 0xffff,
 // cull state 4, never skinned), so player 2's weapon and hands and the script models around it
 // would not be drawn. The origin of player 2's camera goes into the refdef before the call.
@@ -143,7 +143,7 @@ static void __cdecl HookSetFrameLodOrigin(int* refdef) {
 static const uint8_t kProSetFrameLodOrigin[] = {0xa1, 0x00, 0x53, 0x4c, 0x03, 0x56, 0x50};
 static const uint8_t kProDrawSceneFinal[] = {0x8b, 0x44, 0x24, 0x04, 0xf3, 0x0f, 0x10, 0x40, 0x34};
 
-// R_RenderScene(refdef) (0x0041bb10) copies vieworg/viewaxis/fov into the renderer before
+// R_RenderScene(refdef) (0x0041baf0) copies vieworg/viewaxis/fov into the renderer before
 // CG_DrawView reaches 0x00545900, so the player-2 camera has to be in place here: origin
 // from the shadow client's snapshot, axis from the pad yaw/pitch.
 static void ShadowApplyCamera(int* refdef) {
@@ -248,7 +248,7 @@ static void ShadowApplyCamera(int* refdef) {
         for (int k = 0; k < 3; ++k)
             axis[i * 3 + k] = c[i][0] * f[k] + c[i][1] * f[3 + k] + c[i][2] * f[6 + k];
 }
-// p2_actor_cull: the actor add (0x00499a40, eType 16, the zombies) skips an actor whose bounds
+// p2_actor_cull: the actor add (0x00499a50, eType 16, the zombies) skips an actor whose bounds
 // fail R_CullBoxAgainstLastView 0x0040fd70(mins, maxs, lc): the frustum planes the renderer
 // kept from the local client's last scene (0x0334577c + lc * 0x360: planes at +4, count at
 // +0x11c; tested by 0x004070d0(mins, maxs, planes, count)). Both passes are local client 0,
@@ -310,7 +310,7 @@ static int __cdecl HookRenderScene(int* refdef) {
     }
     // p2_scene_log=N (diagnostic): N lines about the scene the second pass hands to the
     // renderer: scene DObj count 0x0345b404 and scene model count 0x0348000c (the two lists
-    // R_AddDObjToScene 0x004106f0 fills), camera origin against player 2's origin. A line is
+    // R_AddDObjToScene 0x004106d0 fills), camera origin against player 2's origin. A line is
     // written when a count moves by 3 or more against the previous frame or the camera is
     // more than 200 units from player 2.
     if (g_inRenderViews && g_viewPass == 1 && g_psSwapped) {
@@ -469,9 +469,9 @@ static int __cdecl HookRenderScene(int* refdef) {
         }
     }
     // Same switch, after the renderer built the view: the draw surface counts of the seven
-    // lists 0x0045b070 fills (0x034285dc ...), the static model lighting cache (handles in
+    // lists 0x0045b060 fills (0x034285dc ...), the static model lighting cache (handles in
     // use 0x03954c84 of 0x03954c80, stealable 0x03954c88; R_AllocStaticModelLighting
-    // 0x004577f0 refuses a model when nothing is stealable) and the "entity lighting pool
+    // 0x004577e0 refuses a model when nothing is stealable) and the "entity lighting pool
     // exhausted" flag 0x03954e30. One line per pass when a list count moves by 8 or more.
     if (g_inRenderViews && g_viewPass < 2 && g_p2.started) {
         static int left = -1, armed = -1;
@@ -517,8 +517,8 @@ const Detour kViewSceneHooks[] = {
      sizeof(kProCullBoxLastView), (void*)HookCullBoxLastView, (void**)&oCullBoxLastView},
     {"CG_DrawView scene submit (viewports, player 2 camera)", 0x00545900, kProDrawSceneFinal,
      sizeof(kProDrawSceneFinal), (void*)HookDrawSceneFinal, (void**)&oDrawSceneFinal},
-    {"R_RenderScene (player 2 camera before the copy)", 0x0041bb10, kProRenderScene, sizeof(kProRenderScene),
+    {"R_RenderScene (player 2 camera before the copy)", 0x0041baf0, kProRenderScene, sizeof(kProRenderScene),
      (void*)HookRenderScene, (void**)&oRenderScene},
-    {"R frame LOD origin from the refdef (player 2's camera in the second pass)", 0x0041ba60, kProSetFrameLodOrigin,
+    {"R frame LOD origin from the refdef (player 2's camera in the second pass)", 0x0041ba40, kProSetFrameLodOrigin,
      sizeof(kProSetFrameLodOrigin), (void*)HookSetFrameLodOrigin, (void**)&oSetFrameLodOrigin},
 };

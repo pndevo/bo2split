@@ -41,6 +41,7 @@ docs/controls ──────┘
 - **Work happens on a branch of its own**, made from `develop` and named after the kind of change: `feat/...`, `fix/...`, `perf/...`, `refactor/...`, `docs/...`, `build/...`, `ci/...` or `chore/...`, with a short name in lower case after the slash (`fix/round-counter`).
 - **`develop` only changes by a pull request** from such a branch. Nothing is pushed to it directly.
 - **`main` only changes by a pull request from `develop`.** It holds the released state. A merge makes a release when `CHANGELOG.md` names a version that has no tag yet (its first `## v1.2.3` heading); the workflow creates the tag.
+- **A release candidate comes from `develop`.** When the first version heading of `CHANGELOG.md` has the form `## v1.2.3-rc.1` and no tag yet, the merge into `develop` makes a pre-release of that name. The next candidate renames the heading (`-rc.2`), the release drops the suffix before `develop` goes into `main`. `src/core/version.h` carries the same text each time.
 - After a release `main` may be merged back into `develop`, so that the two stay level.
 - The workflow checks all of this on every pull request (the job `branch-policy`) and builds every push and every pull request (the job `build`). A pull request is merged when both pass.
 - The title of a pull request has the form of a commit message (see below); a pull request from `develop` to `main` may also be titled `release: v1.2.3`.

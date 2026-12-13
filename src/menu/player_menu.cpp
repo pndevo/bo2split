@@ -16,15 +16,15 @@
 // events (button = up, down, left, right, primary, secondary, ..., down = true / false).
 //
 // The menu stores its values in the player profile: Lua calls SetProfileVar(controller, name,
-// value) 0x009376a0 -> 0x00672ed0(name, controller, value text) and reads them back through
-// the profile getters (0x00671d10(index, controller) for an int, 0x00671d70 for a bool; the
+// value) 0x00937b30 -> 0x00672bf0(name, controller, value text) and reads them back through
+// the profile getters (0x00671a30(index, controller) for an int, 0x00671a90 for a bool; the
 // names of the 56 values are the table 0x00c8f0e0). The PC build keeps one profile: a block of
 // 0x7d3 bytes at 0x023fbe48, indexed by controller * 0x7d3 in 84 places, with the block of a
 // second controller lying on top of other data. So the menu of a shadow player is opened for
 // controller 0, and while one of its events is handled the block holds that player's profile
 // (a copy per player, swapped in and out around the event). Two things the engine does for
 // controller 0 are kept away meanwhile: the layout change of a button or stick setting
-// (0x00672b80, value index in EAX: it runs the layout's config file for player 1's pad), and
+// (0x006728a0, value index in EAX: it runs the layout's config file for player 1's pad), and
 // UI_SetActiveMenu(0, 0), which the HUD calls when its menu closes (that call tells this file
 // that the menu is gone).
 //
@@ -64,7 +64,7 @@ uint8_t g_profileSaved[kProfileSize];
 
 int ProfileInt(int index) {
     __try {
-        return ((int(__cdecl*)(int, int))0x00671d10)(index, 0);
+        return ((int(__cdecl*)(int, int))0x00671a30)(index, 0);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         Log("[menu] profile read %d failed: exception %08lx", index, GetExceptionCode());
         return 0;
@@ -73,7 +73,7 @@ int ProfileInt(int index) {
 bool ProfileSet(int index, const char* value) {
     const char* name = *(const char* const*)(0x00c8f0e0 + index * 4);
     __try {
-        return ((char(__cdecl*)(const char*, int, const char*))0x00672ed0)(name, 0, value) != 0;
+        return ((char(__cdecl*)(const char*, int, const char*))0x00672bf0)(name, 0, value) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         Log("[menu] profile write %s = %s failed: exception %08lx", name, value, GetExceptionCode());
         return false;
@@ -419,7 +419,7 @@ void ShadowMenuFrame() {
     bool cameUp = up && !pauseMenuUp, went = (!up && pauseMenuUp) || g_pauseEnded;
     pauseMenuUp = up;
     g_pauseEnded = false;
-    // The toggle of the binding "togglemenu", CL_ToggleMenu 0x00556870(lc): opens UI menu 3 when
+    // The toggle of the binding "togglemenu", CL_ToggleMenu 0x005568a0(lc): opens UI menu 3 when
     // no menu is up and closes it when it is the active one. It reads cg->time without a null
     // check and needs player 1's cgame block in place, as it is here.
     // Closing goes the way B does in that menu: "back" to player 1's root until the menu is gone
@@ -533,7 +533,7 @@ void ShadowMenuFrame() {
     PauseUpdate();
 }
 
-// UI_SetActiveMenu 0x0070d370(lc, menuId). While a shadow player's menu handles an event the
+// UI_SetActiveMenu 0x0070d390(lc, menuId). While a shadow player's menu handles an event the
 // call is that menu's: nothing changes for player 1, and menu 0 means the menu closed itself.
 typedef int(__cdecl* SetActiveMenu_t)(int, int);
 static SetActiveMenu_t oSetActiveMenu;
@@ -550,7 +550,7 @@ static int __cdecl HookSetActiveMenu(int lc, int menu) {
 }
 static const uint8_t kProSetActiveMenu[] = {0x51, 0x53, 0x55, 0x56, 0x57};
 
-// 0x00672b80 (EAX = profile value index, controller on the stack): applies a changed button or
+// 0x006728a0 (EAX = profile value index, controller on the stack): applies a changed button or
 // stick layout to the pad of the controller's local client. Skipped while the profile block is
 // a shadow player's.
 static void* oProfileApply;
@@ -565,7 +565,7 @@ static __declspec(naked) void HookProfileApply() {
 }
 static const uint8_t kProProfileApply[] = {0x83, 0xc0, 0xf7, 0x57, 0x8b, 0x7c, 0x24, 0x08};
 
-// 0x0077cb90(name, value): sets a value of the hardware profile (the page's first row, "enable
+// 0x0077cb60(name, value): sets a value of the hardware profile (the page's first row, "enable
 // gamepad", is one: the dvar of the whole game). Not from a shadow player's menu.
 typedef void(__cdecl* SetHardwareValue_t)(const char*, const char*);
 static SetHardwareValue_t oSetHardwareValue;
@@ -579,8 +579,8 @@ static void __cdecl HookSetHardwareValue(const char* name, const char* value) {
 }
 static const uint8_t kProSetHardwareValue[] = {0x83, 0xec, 0x18, 0x80, 0x3d, 0xa0, 0x95, 0xa8, 0x02, 0x00};
 
-// The Lua functions Engine.LockInput(controller, on) 0x00938460, Engine.SetUIActive(controller,
-// on) 0x00938510 and Engine.BlurWorld(controller, ...) 0x00938580: the menu code calls them when
+// The Lua functions Engine.LockInput(controller, on) 0x009388f0, Engine.SetUIActive(controller,
+// on) 0x009389a0 and Engine.BlurWorld(controller, ...) 0x00938a10: the menu code calls them when
 // the first menu of a controller opens and the last one closes (input of that controller to the
 // menus, HUD away, world blurred). From a shadow player's menu they would do that to player 1,
 // so they do nothing then, nor from the root of a shadow player after its menu closed (the
@@ -605,7 +605,7 @@ static int __cdecl HookBlurWorld(uint8_t* L) {
 }
 static const uint8_t kProLuaFunction[] = {0x56, 0x8b, 0x74, 0x24, 0x08};
 
-// The hardware profile is saved (0x0077ccd0) and applied (0x0077cd00) when the options close:
+// The hardware profile is saved (0x0077cca0) and applied (0x0077ccd0) when the options close:
 // CoD.Options.CloseMenu does both and then closes the menu. From a shadow player's menu neither
 // happens, and the save tells this file that the menu is gone.
 typedef void(__cdecl* Plain_t)();
@@ -624,20 +624,20 @@ static const uint8_t kProSaveHardware[] = {0x80, 0x3d, 0xa1, 0x95, 0xa8, 0x02, 0
 static const uint8_t kProApplyHardware[] = {0x55, 0x8b, 0xec, 0x83, 0xe4, 0xc0};
 
 extern const Detour kPlayerMenuHooks[8] = {
-    {"UI_SetActiveMenu (a shadow player's menu does not touch player 1's)", 0x0070d370, kProSetActiveMenu,
+    {"UI_SetActiveMenu (a shadow player's menu does not touch player 1's)", 0x0070d390, kProSetActiveMenu,
      sizeof(kProSetActiveMenu), (void*)HookSetActiveMenu, (void**)&oSetActiveMenu},
-    {"profile value applied (no layout change for player 1 from a shadow player's menu)", 0x00672b80, kProProfileApply,
+    {"profile value applied (no layout change for player 1 from a shadow player's menu)", 0x006728a0, kProProfileApply,
      sizeof(kProProfileApply), (void*)HookProfileApply, &oProfileApply},
-    {"hardware profile value (not set from a shadow player's menu)", 0x0077cb90, kProSetHardwareValue,
+    {"hardware profile value (not set from a shadow player's menu)", 0x0077cb60, kProSetHardwareValue,
      sizeof(kProSetHardwareValue), (void*)HookSetHardwareValue, (void**)&oSetHardwareValue},
-    {"Engine.LockInput (not from a shadow player's menu)", 0x00938460, kProLuaFunction, sizeof(kProLuaFunction),
+    {"Engine.LockInput (not from a shadow player's menu)", 0x009388f0, kProLuaFunction, sizeof(kProLuaFunction),
      (void*)HookLockInput, (void**)&oLockInput},
-    {"Engine.SetUIActive (not from a shadow player's menu)", 0x00938510, kProLuaFunction, sizeof(kProLuaFunction),
+    {"Engine.SetUIActive (not from a shadow player's menu)", 0x009389a0, kProLuaFunction, sizeof(kProLuaFunction),
      (void*)HookSetUIActive, (void**)&oSetUIActive},
-    {"Engine.BlurWorld (not from a shadow player's menu)", 0x00938580, kProLuaFunction, sizeof(kProLuaFunction),
+    {"Engine.BlurWorld (not from a shadow player's menu)", 0x00938a10, kProLuaFunction, sizeof(kProLuaFunction),
      (void*)HookBlurWorld, (void**)&oBlurWorld},
-    {"hardware profile save (a shadow player's menu closes)", 0x0077ccd0, kProSaveHardware, sizeof(kProSaveHardware),
+    {"hardware profile save (a shadow player's menu closes)", 0x0077cca0, kProSaveHardware, sizeof(kProSaveHardware),
      (void*)HookSaveHardware, (void**)&oSaveHardware},
-    {"hardware profile apply (not from a shadow player's menu)", 0x0077cd00, kProApplyHardware,
+    {"hardware profile apply (not from a shadow player's menu)", 0x0077ccd0, kProApplyHardware,
      sizeof(kProApplyHardware), (void*)HookApplyHardware, (void**)&oApplyHardware},
 };

@@ -15,8 +15,8 @@
 //   0x18 per kbutton: +0x10 active, +0x11 wasPressed, +0x14 analog value).
 //   CL_CmdButtons 0x00542d30 (EAX = usercmd, lc on the stack) turns the kbuttons into
 //   cmd+4 (buttons) and cmd+8 (buttons2); CL_KeyMove 0x00542900 (EDI = usercmd) adds the
-//   stance, speed and sprint bits. The script builtins (method table 0x00b436d8, e.g.
-//   jumpbuttonpressed 0x005ed3a0) test the same bits in gclient+0x56a4 / +0x56a8.
+//   stance, speed and sprint bits. The script builtins (method table 0x00b43a90, e.g.
+//   jumpbuttonpressed 0x005ed0c0) test the same bits in gclient+0x56a4 / +0x56a8.
 //
 //   binding               kbutton   buttons      buttons2   script builtin that tests it
 //   +attack               17        0x80000000              attackbuttonpressed
@@ -46,7 +46,7 @@
 // +stance changes nothing at first; held for 200 ms it sets stance 3, released earlier it
 // crouches. Stance 3 is the prone bit plus buttons2 0x80000 (0x005428b9). The stance leaves 3
 // when the game sets it: CL_SetStance 0x00540150(lc, stance), called for the entity events 8,
-// 9 and 10 of the own client (stand, crouch, prone; 0x004c2a10) and on a respawn. In a shadow
+// 9 and 10 of the own client (stand, crouch, prone; 0x004c29b0) and on a respawn. In a shadow
 // player's pass that call would write player 1's stance; the hook below hands it to the shadow
 // player's state instead (p2_stance_events=1).
 //
@@ -58,12 +58,12 @@
 // collects the bits of player 2's block for player 2's next usercmd instead.
 //
 // Hint texts: every "[{+command}]" token and every key name in a hint goes through
-// UI_GetKeyBindingLocalizedString 0x0071e420(lc, command, out[0x100], bindNum, 0, 0, 0, 1, 0,
-// tryAlternate), 51 callers (CG_DrawCursorHint's helper 0x004dd100, the token replacer
-// 0x006f7590 called from 0x006f76e0, the Lua binding around 0x00947e77). It asks
-// GPad_InUse 0x0077c180(lc), which is Com_LocalClient_LastInput_Get 0x006be7e0(lc) == 0: the
+// UI_GetKeyBindingLocalizedString 0x0071e440(lc, command, out[0x100], bindNum, 0, 0, 0, 1, 0,
+// tryAlternate), 51 callers (CG_DrawCursorHint's helper 0x004dd0a0, the token replacer
+// 0x006f75b0 called from 0x006f7700, the Lua binding around 0x00948317). It asks
+// GPad_InUse 0x0077c150(lc), which is Com_LocalClient_LastInput_Get 0x006be5f0(lc) == 0: the
 // dword at 0x02480704 + lc * 0x18 (local-client table slot +0x14; 0 = gamepad, 1 and 2 =
-// mouse, 3 = keyboard, written by 0x006be700 from the key, mouse and pad handlers). With a
+// mouse, 3 = keyboard, written by 0x006be510 from the key, mouse and pad handlers). With a
 // gamepad it looks only at the pad keys (1..6, 0xe..0x19, 0x1c..0x1f) in
 // Key_GetCommandAssignmentInternal 0x0054cb20, and Key_KeynumToString 0x0054c950(lc, key,
 // translate) answers with the glyph string of the table 0x00c85420 ("^BXENONButtonA^", ...).
@@ -519,7 +519,7 @@ bool ShadowControlsTakePauseToggle() {
 }
 
 // CL_AddUserCmdButtons 0x00547580(lc, int bits[2]): cl+0x2c80 |= bits[0], cl+0x2c84 |=
-// bits[1]. Its one caller is CG_SubmitInputAndView (0x004b207b) with cg+0x80b3c. In the
+// bits[1]. Its one caller is CG_SubmitInputAndView (0x004b204b) with cg+0x80b3c. In the
 // second pass the bits are player 2's (action slots, the weapon cycle's 0x4000): kept for
 // player 2's next usercmd, not written into player 1's cl.
 typedef void(__cdecl* AddUserCmdButtons_t)(int, const int*);
@@ -552,7 +552,7 @@ static void __cdecl HookSetStance(int lc, int stance) {
 }
 static const uint8_t kProSetStance[] = {0x8b, 0x4c, 0x24, 0x04, 0x8b, 0xc1};
 
-// UI_GetKeyBindingLocalizedString 0x0071e420: writes the key name(s) bound to a command into
+// UI_GetKeyBindingLocalizedString 0x0071e440: writes the key name(s) bound to a command into
 // out (0x100 bytes) and returns how many keys it found (0 = "KEY_UNBOUND", 2 = "a or b").
 // p2_hint_pad: 1 = in the second pass, while player 2's cg block is in, a command player 2
 // has on the pad gets that button's glyph; 2 = the same for the whole second pass, and a
@@ -605,9 +605,9 @@ static int __cdecl HookGetKeyBindingString(int lc, const char* command, char* ou
 }
 static const uint8_t kProGetKeyBindingString[] = {0x81, 0xec, 0x04, 0x01, 0x00, 0x00};
 
-// Com_LocalClient_LastInput_Get 0x006be7e0(lc): the dword 0x02480704 + lc * 0x18 (0 =
-// gamepad, 1 / 2 = mouse, 3 = keyboard). GPad_InUse 0x0077c180 (50 callers) is "== 0" of it;
-// the Lua side asks it too (0x00930186, 0x00931c8a, 0x00931d2b, 0x0094f506).
+// Com_LocalClient_LastInput_Get 0x006be5f0(lc): the dword 0x02480704 + lc * 0x18 (0 =
+// gamepad, 1 / 2 = mouse, 3 = keyboard). GPad_InUse 0x0077c150 (50 callers) is "== 0" of it;
+// the Lua side asks it too (0x00930646, 0x0093213a, 0x009321db, 0x0094f9b6).
 // p2_hint_gamepad_state=1 (diagnostic, default 0): the whole second pass sees a gamepad, so
 // whatever else depends on the input source (Lua HUD prompts, aim assist paths of the
 // cgame) follows.
@@ -623,10 +623,10 @@ static const uint8_t kProLastInputGet[] = {0x8b, 0x44, 0x24, 0x04, 0x8d, 0x04, 0
 const Detour kControlsHooks[] = {
     {"CL_AddUserCmdButtons (player 2's cgame button bits kept for its own usercmd)", 0x00547580, kProAddUserCmdButtons,
      sizeof(kProAddUserCmdButtons), (void*)HookAddUserCmdButtons, (void**)&oAddUserCmdButtons},
-    {"UI_GetKeyBindingLocalizedString (pad glyphs in player 2's hints)", 0x0071e420, kProGetKeyBindingString,
+    {"UI_GetKeyBindingLocalizedString (pad glyphs in player 2's hints)", 0x0071e440, kProGetKeyBindingString,
      sizeof(kProGetKeyBindingString), (void*)HookGetKeyBindingString, (void**)&oGetKeyBindingString},
     {"CL_SetStance (a shadow player's stance events go to its own stance)", 0x00540150, kProSetStance,
      sizeof(kProSetStance), (void*)HookSetStance, (void**)&oSetStance},
-    {"Com_LocalClient_LastInput_Get (gamepad in the second pass, p2_hint_gamepad_state)", 0x006be7e0, kProLastInputGet,
+    {"Com_LocalClient_LastInput_Get (gamepad in the second pass, p2_hint_gamepad_state)", 0x006be5f0, kProLastInputGet,
      sizeof(kProLastInputGet), (void*)HookLastInputGet, (void**)&oLastInputGet},
 };

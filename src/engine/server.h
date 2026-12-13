@@ -7,14 +7,14 @@
 
 namespace engine {
 constexpr uintptr_t kG_GivePlayerWeapon =
-    0x00671420; // int (uint8_t* client, weapon, model, options): 0 when the player has the weapon, else adds it
-constexpr uintptr_t kDLC_IsPackLoaded = 0x006c9ce0;    // unsigned (bit): the content pack is loaded
-constexpr uintptr_t kDLC_IsPackAvailable = 0x006c9df0; // unsigned (index): the content pack of this index is available
+    0x00671140; // int (uint8_t* client, weapon, model, options): 0 when the player has the weapon, else adds it
+constexpr uintptr_t kDLC_IsPackLoaded = 0x006c9ae0;    // unsigned (bit): the content pack is loaded
+constexpr uintptr_t kDLC_IsPackAvailable = 0x006c9bf0; // unsigned (index): the content pack of this index is available
 constexpr uintptr_t kSV_GameSendServerCommand =
-    0x006e7230; // void (entity number, 0, const char* text): a reliable command to a client
+    0x006e6f70; // void (entity number, 0, const char* text): a reliable command to a client
 constexpr uintptr_t kDLC_IsPackOwnedOnSteam =
-    0x00966700;                                    // unsigned (bit): the content pack is subscribed and installed
-constexpr uintptr_t kContentPackBits = 0x00c9067c; // the pack's bit is the dword at this address + index * 0x90
+    0x00966c30;                                    // unsigned (bit): the content pack is subscribed and installed
+constexpr uintptr_t kContentPackBits = 0x00c9068c; // the pack's bit is the dword at this address + index * 0x90
 constexpr uintptr_t kGEntities = 0x0210f640;       // g_entities, 0x31c bytes per entity, the gclient pointer at +0x154
 constexpr uintptr_t kAiDisableSpawnDvarPtr = 0x022868bc; // dvar* ai_disableSpawn
 constexpr uintptr_t kDlcLoadedMask = 0x0250e07c;         // mask of the loaded content packs

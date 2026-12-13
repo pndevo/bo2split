@@ -16,7 +16,7 @@
 // party (0x011c7550, members from +0x208, 0x148 bytes each: status +0 with 3 = there, XUID
 // +0x38, name +0x40), a copy of the host's member with the name and the XUID the shadow
 // client connects with (host name + " n", host XUID + n). The lobby then lists the rows and
-// counts the players (0x005600c0), and getnumexpectedplayers gets the right number from the
+// counts the players (0x005600e0), and getnumexpectedplayers gets the right number from the
 // engine. The lobby builds its list again on the LUI event party_joined (gamelobby_update,
 // partylobby_update and party_statechanged do not).
 
@@ -78,13 +78,13 @@ void WriteMembers() {
     }
 }
 
-// The hint line. 0x004ad550(localClient) is the second of two debug text draws at the end
-// of UpdateScreenRenderLocalViews (0x0055c4f2); it runs every frame, also in the menus, after
+// The hint line. 0x004ad520(localClient) is the second of two debug text draws at the end
+// of UpdateScreenRenderLocalViews (0x0055c522); it runs every frame, also in the menus, after
 // the menu is drawn. The hook draws one line before it with the engine's text draw
-// 0x004b8020(localClient, screen placement, x, y, x scale, y scale, text, colour, style, font):
+// 0x004b7ff0(localClient, screen placement, x, y, x scale, y scale, text, colour, style, font):
 // virtual 640x480 coordinates of the placement 0x011e29d0, style & 3 == 3 centres on x,
 // style & 0xc == 4 moves y down by the font height. Fonts: the UI's small font 0x02879010,
-// else the dev font the debug draws use (0x00553910 registers it).
+// else the dev font the debug draws use (0x00553940 registers it).
 void* oDebugDraw;
 const uint8_t kProDebugDraw[8] = {0x83, 0xec, 0x2c, 0xa1, 0xd8, 0x0f, 0x06, 0x01};
 
@@ -95,7 +95,7 @@ void DrawLine(int lc, float x, float y, float scale, const char* text, const flo
 void __cdecl HookDebugDraw(int lc) {
     if (LobbyJoinOn() && ReadIniInt(L"lobby_hint", 1) && InLobby()) {
         void* font = *(void**)engine::kDebugFont;
-        if (!font) font = ((void*(__cdecl*)(const char*, int))0x00553910)("fonts/smallDevFont", 1);
+        if (!font) font = ((void*(__cdecl*)(const char*, int))0x00553940)("fonts/smallDevFont", 1);
         if (font) {
             static const float kBlack[4] = {0, 0, 0, 0.8f}, kWhite[4] = {0.75f, 0.75f, 0.75f, 1};
             char text[96];
@@ -119,7 +119,7 @@ void __cdecl HookDebugDraw(int lc) {
 } // namespace
 
 extern const Detour kLobbyHintHook = {"lobby hint line (debug text draw)",
-                                      0x004ad550,
+                                      0x004ad520,
                                       kProDebugDraw,
                                       sizeof(kProDebugDraw),
                                       (void*)HookDebugDraw,

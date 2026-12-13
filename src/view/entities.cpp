@@ -12,22 +12,22 @@
 // entity, so player 1 has no body in the snapshot entities that pass 2 draws (player 2 would
 // see nobody). The engine draws the local player's body only on its third-person path in
 // CG_DrawActiveFrame (ps flags & 6, after CG_PredictAndUpdateViewModel): DObj of the player
-// through the handle map (0x006cab90(clientNum, lc)), anim advance 0x004bb0b0(cg, dobj, 2),
-// notetracks 0x004ba6e0(lc, clientNum) inside a notetrack buffer (0x00790d40 fastcall reset,
-// 0x00789150 set, 0x00789140 clear, 0x00790d90 fastcall release), then the lerp 0x004bfc40(lc,
-// cent) and the add by type 0x004c0750(lc, cent, cg) with the predictedPlayerEntity cg+0x4aab4
+// through the handle map (0x006ca990(clientNum, lc)), anim advance 0x004bb060(cg, dobj, 2),
+// notetracks 0x004ba690(lc, clientNum) inside a notetrack buffer (0x00790d20 fastcall reset,
+// 0x00789130 set, 0x00789120 clear, 0x00790d70 fastcall release), then the lerp 0x004bfbe0(lc,
+// cent) and the add by type 0x004c06f0(lc, cent, cg) with the predictedPlayerEntity cg+0x4aab4
 // (0x380 bytes, nextState filled from the predicted playerState). In pass 2 that entity is
 // player 2's (prediction on the swapped playerState), so player 1's copy is taken at the end
 // of pass 0 and the chain runs on the copy; the DObj lives at handle clientNum in the shared
-// map and is created by 0x004c0750 -> 0x004becb0 -> 0x004be340 -> 0x004bc990 on the first call.
+// map and is created by 0x004c06f0 -> 0x004bec50 -> 0x004be2e0 -> 0x004bc940 on the first call.
 __declspec(align(16)) uint8_t g_p1PredEnt[engine::kCentSize];
 __declspec(align(16)) static uint8_t g_p1BodyEnt[engine::kCentSize];
 bool g_p1PredEntValid;
 typedef void(__fastcall* NotetrackBuf_t)(void* buf);
 typedef void(__cdecl* NotetrackSet_t)(void* buf);
 typedef void(__cdecl* NotetrackClear_t)();
-// Diagnostics (p2_body_trace=1): CG_Player 0x004e9650(lc, cent) and R_AddDObjToScene
-// 0x004106f0(dobj, cent, entNum, flags, ...) logged for player 1's body entity in pass 2.
+// Diagnostics (p2_body_trace=1): CG_Player 0x004e95f0(lc, cent) and R_AddDObjToScene
+// 0x004106d0(dobj, cent, entNum, flags, ...) logged for player 1's body entity in pass 2.
 static int g_bodyTraceNum = -1;
 int g_vmAdds, g_vmTraceLeft, g_vmSceneIdx = -1;
 typedef void(__cdecl* CgPlayer_t)(int, void*);
@@ -102,7 +102,7 @@ static void __cdecl HookAddDObjToScene(void* dobj, void* cent, unsigned num, uns
 static const uint8_t kProAddDObjToScene[] = {0x8b, 0x0d, 0x94, 0xdc, 0x4a, 0x03, 0x83, 0xec, 0x08};
 // p2_p1_pose=1: player 1's slot in the entity array (0x01060e48, 0x380 per entity) keeps player
 // 1's position. What hangs on a player reads the parent's cent there: a linked entity takes
-// origin (+0x2c) and angles (+0x38) of CG_GetEntity(parent) (0x0049e230), so does an effect on a
+// origin (+0x2c) and angles (+0x38) of CG_GetEntity(parent) (0x0049e1b0), so does an effect on a
 // tag of the player. The slot of the local player is not filled from a snapshot, so with four
 // players an entity linked to player 1 (ent 0, burning in the lava at -5900 4900) would stand at
 // player 4's origin (-6915 5155) in every pass, and its fire would show next to player 4. The pose
@@ -123,12 +123,12 @@ void AddPlayer1Body(uint8_t* cg) {
     static int checked;
     if (!checked) {
         checked = BytesMatch(engine::kCG_AddEntityByType, expAdd, sizeof(expAdd)) ? 1 : -1;
-        if (checked < 0) Log("[p2] body: 0x004c0750 prologue mismatch, p2_show_p1 disabled");
+        if (checked < 0) Log("[p2] body: 0x004c06f0 prologue mismatch, p2_show_p1 disabled");
     }
     if (checked < 0) return;
-    // The player draw (0x004e6dc0) keeps two physics bodies per player entity, handles at
-    // cent+0x10 (standing) and cent+0x18 (down). The handles count their users (0x007ba170
-    // finds the body of an entity number and adds a user, 0x007baf00 drops one). A copy that
+    // The player draw (0x004e6d60) keeps two physics bodies per player entity, handles at
+    // cent+0x10 (standing) and cent+0x18 (down). The handles count their users (0x007ba150
+    // finds the body of an entity number and adds a user, 0x007baee0 drops one). A copy that
     // carried player 1's handles would drop a user it never added when the shadow pass decides
     // against a body that player 1's own pass keeps, and the body would be destroyed under
     // player 1's entity (see the block's handles in cgame_swap.cpp). The copy keeps handles
@@ -151,19 +151,19 @@ void AddPlayer1Body(uint8_t* cg) {
     void* dobj = engine::Com_GetClientDObj(num, 0);
     if (dobj && g_viewPass == 1 && ReadIniInt(L"p2_show_p1_anim", 1)) { // the shared DObj advances once per frame
         __declspec(align(16)) uint8_t notes[0x520];
-        ((NotetrackBuf_t)0x00790d40)(notes);
-        ((NotetrackSet_t)0x00789150)(notes);
+        ((NotetrackBuf_t)0x00790d20)(notes);
+        ((NotetrackSet_t)0x00789130)(notes);
         engine::CG_AdvanceDObjAnimByFrametime(cg, dobj, 2);
         if (ReadIniInt(L"p2_show_p1_notetracks", 0)) engine::CG_ProcessPlayerNotetracks(0, num);
-        ((NotetrackClear_t)0x00789140)();
-        ((NotetrackBuf_t)0x00790d90)(notes);
+        ((NotetrackClear_t)0x00789120)();
+        ((NotetrackBuf_t)0x00790d70)(notes);
     }
-    // Scene bookkeeping of R_AddDObjToScene (0x004106f0): one short per entity number at
+    // Scene bookkeeping of R_AddDObjToScene (0x004106d0): one short per entity number at
     // *0x034adc94, -1 = not in the scene yet, else the scene entity index.
     const short* sceneIdx = *(const short**)engine::kSceneIndexMap;
     int idxBefore = sceneIdx ? sceneIdx[num] : -2;
     g_bodyTraceNum = ReadIniInt(L"p2_body_trace", 0) ? num : -1;
-    // CG_Player (0x004e9650) skips the entity whose number is the snapshot playerState's
+    // CG_Player (0x004e95f0) skips the entity whose number is the snapshot playerState's
     // clientNum while that playerState has flag bit 2 or 4 set (first person: no own body)
     // and renderingThirdPerson (cg+0x480a0) is 0. cg->snap (cg+0x28) is player 1's snapshot in
     // both passes, so its clientNum is player 2's for the duration of the add
@@ -197,11 +197,11 @@ void AddPlayer1Body(uint8_t* cg) {
             *(const uint32_t*)(g_p1BodyEnt + 0x37c), p2org[0], p2org[1], p2org[2]);
     }
 }
-// CG_ScanForCrosshairEntity 0x004b35b0(lc): a trace from the view origin (cg+0x4d8c4) along
+// CG_ScanForCrosshairEntity 0x004b3580(lc): a trace from the view origin (cg+0x4d8c4) along
 // the view axis that skips the entity with the snapshot playerState's clientNum (snap+0x1b0)
 // and compares the hit entity's team with the team of that client. On a team mate it sets bit
 // 8 in the predicted playerState's flags (cg+0x480b8), on an enemy bit 0x10, and
-// CG_GetCrosshairColor 0x004b6220 turns the crosshair green or red. cg->snap is player 1's
+// CG_GetCrosshairColor 0x004b61f0 turns the crosshair green or red. cg->snap is player 1's
 // snapshot in every pass, so in a shadow player's pass the trace would skip player 1 and hit the
 // shadow player's own body: the crosshair would go green while moving. For the scan the clientNum
 // is the pass's player (p_crosshair_self=1).
@@ -222,12 +222,12 @@ static void __cdecl HookCrosshairScan(int lc) {
     *num = saved;
 }
 static const uint8_t kProCrosshairScan[] = {0x55, 0x8b, 0xec, 0x83, 0xe4, 0xf0};
-// Entity adding (CG_DrawActiveFrame -> 0x004c0ff0) draws every entity of the snapshot's
+// Entity adding (CG_DrawActiveFrame -> 0x004c0f90) draws every entity of the snapshot's
 // entity list (the active-entity mask 0x010628b0 only covers the client-side entities
 // 0x400..0x6ff, so clearing player 2's bit there hides nothing). The server never sends a
 // client its own entity, which is why player 1 has no body in its view; player 2's entity
 // is a normal remote player in player 1's snapshot and would be drawn in every view. The add
-// (0x004becb0) skips the scene submit when bit 0x20 of the entity's eFlags (cent+0x1e0,
+// (0x004bec50) skips the scene submit when bit 0x20 of the entity's eFlags (cent+0x1e0,
 // nextState+4) is set, and 0x0048fe80 (extra models) checks the same bit, so that bit is set
 // on player 2's entity around the two add functions in the second pass (p2_hide_body=1).
 // 0x0048fe80 also skips the entity whose number is the predicted playerState's clientNum;
@@ -279,11 +279,11 @@ static void ShadowEntClientNumEnd() {
 }
 typedef int(__cdecl* CgAddEntities_t)(int);
 static CgAddEntities_t oCgAddEntities;
-// p2_link_p1=1: an entity linked to player 1 in a shadow pass. CG_AddPacketEntities (0x004c0ff0)
+// p2_link_p1=1: an entity linked to player 1 in a shadow pass. CG_AddPacketEntities (0x004c0f90)
 // adds a linked entity only after its parent: the parent's cent has flag 0x08000000 (cent+0x378)
 // with bit 0x10000000 equal to the call's parity byte (*0x0105f738 + 0x5b58, flipped per call),
 // or the parent is the predicted playerState's clientNum (cg+0x48248). The rest waits in a
-// delay list (0x004c0ea0). Player 1 is never in its own snapshot, and in a shadow pass the
+// delay list (0x004c0e40). Player 1 is never in its own snapshot, and in a shadow pass the
 // clientNum is the shadow player's (p2_ent_clientnum), so an entity linked to player 1 (the
 // script model TranZit links to a burning player) would never be added there and the game
 // would print "UpdateDelayedPacketEnts(): delayList stuck with 1 entries left." in every
@@ -350,10 +350,10 @@ static void __cdecl HookCgAddPlayerExtras(int lc) {
 }
 static const uint8_t kProCgAddPlayerExtras[] = {0x8b, 0x44, 0x24, 0x04, 0x69, 0xc0, 0x04, 0x0b, 0x00, 0x00};
 
-// p2_ent_anim_once=1: CG_AdvanceEntityAnims(lc) (0x00524ee0, called from CG_DrawActiveFrame at
-// 0x005255ae) walks the snapshot entities (snap+0x2a18 count, numbers at +0x2a24, 0xf8 apart)
+// p2_ent_anim_once=1: CG_AdvanceEntityAnims(lc) (0x00524e60, called from CG_DrawActiveFrame at
+// 0x0052552e) walks the snapshot entities (snap+0x2a18 count, numbers at +0x2a24, 0xf8 apart)
 // and the client entities (mask 0x010628b0) and advances each DObj's animation by cg->frametime
-// (CG_AdvanceDObjAnimByFrametime 0x004bb0b0), then runs its notetracks (footsteps, sounds).
+// (CG_AdvanceDObjAnimByFrametime 0x004bb060), then runs its notetracks (footsteps, sounds).
 // Every pass runs it, so zombies and the other player would animate at double speed
 // and their notetrack sounds would come twice. It is not inside CG_AddPacketEntities, so
 // p2_ent_frametime0 does not cover it. The second pass skips it; player 1's body in that pass
@@ -367,7 +367,7 @@ static void __cdecl HookCgAdvanceEntityAnims(int lc) {
 static const uint8_t kProCgAdvanceEntityAnims[] = {0x81, 0xec, 0x10, 0x05, 0x00, 0x00};
 
 // p2_anim_log=N (diagnostic): N reports, one a second, of the animation advances of the
-// players' DObjs (client handles 0 to 3): CG_AdvanceDObjAnimByFrametime 0x004bb0b0(cg, dobj,
+// players' DObjs (client handles 0 to 3): CG_AdvanceDObjAnimByFrametime 0x004bb060(cg, dobj,
 // flags) advances by cg->frametime (cg+0x48088, ms). Per handle: calls and summed ms per view
 // pass. A DObj at normal speed gets about 1000 ms a second.
 typedef void(__cdecl* CgAdvanceDObjAnimHook_t)(uint8_t*, void*, int);
@@ -411,7 +411,7 @@ static void __cdecl HookCgAdvanceDObjAnim(uint8_t* cg, void* dobj, int flags) {
         }
     }
     // p2_p1_anim_once=1: player 1's DObj advances in player 1's pass only. CG_DrawActiveFrame
-    // advances the DObj of client handle 0 in every pass (call at 0x005257fe), and
+    // advances the DObj of client handle 0 in every pass (call at 0x0052577e), and
     // AddPlayer1Body adds one more in pass 1: with four views that is 5000 ms of animation
     // a second for player 1's model (pass 0 once, pass 1 twice, passes 2 and 3 once each) against
     // 1000 ms for the other players (player 1 would animate two to three times too fast in
@@ -420,9 +420,9 @@ static void __cdecl HookCgAdvanceDObjAnim(uint8_t* cg, void* dobj, int flags) {
     oCgAdvanceDObjAnim(cg, dobj, flags);
 }
 static const uint8_t kProCgAdvanceDObjAnim[] = {0x8b, 0x44, 0x24, 0x0c, 0x8b, 0x4c, 0x24, 0x04};
-// CG_DrawOverheadNames (0x004b3d50, cdecl(lc)): draws the name tags collected for this pass
+// CG_DrawOverheadNames (0x004b3d20, cdecl(lc)): draws the name tags collected for this pass
 // in the list 0x00fbc7f8 (16 bytes per entry: entity number, alpha, mode, squared distance;
-// count 0x00fbd2f0). The collectors (0x004b3fa0, 0x004b4c10) walk the snapshot entities, and
+// count 0x00fbd2f0). The collectors (0x004b3f70, 0x004b4be0) walk the snapshot entities, and
 // the snapshot is player 1's in both passes: the second pass would get a tag for player 2's own
 // entity (floating in its own view) and none for player 1, whom the server never sends to
 // itself. p2_tag=1: in the second pass the entry of player 2's entity becomes player 1's, with
@@ -468,20 +468,20 @@ static void __cdecl HookDrawOverheadNames(int lc) {
 static const uint8_t kProDrawOverheadNames[] = {0xa1, 0xf0, 0xd2, 0xfb, 0x00, 0x85, 0xc0};
 
 const Detour kViewEntityHooks[] = {
-    {"CG_ScanForCrosshairEntity (a shadow player's trace skips its own body)", 0x004b35b0, kProCrosshairScan,
+    {"CG_ScanForCrosshairEntity (a shadow player's trace skips its own body)", 0x004b3580, kProCrosshairScan,
      sizeof(kProCrosshairScan), (void*)HookCrosshairScan, (void**)&oCrosshairScan},
-    {"CG add entities (player 2's clientNum while adding)", 0x004c0ff0, kProCgAddEntities, sizeof(kProCgAddEntities),
+    {"CG add entities (player 2's clientNum while adding)", 0x004c0f90, kProCgAddEntities, sizeof(kProCgAddEntities),
      (void*)HookCgAddEntities, (void**)&oCgAddEntities},
     {"CG add player extras (player 2's clientNum while adding)", 0x0048fe80, kProCgAddPlayerExtras,
      sizeof(kProCgAddPlayerExtras), (void*)HookCgAddPlayerExtras, (void**)&oCgAddPlayerExtras},
-    {"CG_AdvanceDObjAnimByFrametime (diagnostic p2_anim_log)", 0x004bb0b0, kProCgAdvanceDObjAnim,
+    {"CG_AdvanceDObjAnimByFrametime (diagnostic p2_anim_log)", 0x004bb060, kProCgAdvanceDObjAnim,
      sizeof(kProCgAdvanceDObjAnim), (void*)HookCgAdvanceDObjAnim, (void**)&oCgAdvanceDObjAnim},
-    {"CG advance entity animations (once per frame, not once per pass)", 0x00524ee0, kProCgAdvanceEntityAnims,
+    {"CG advance entity animations (once per frame, not once per pass)", 0x00524e60, kProCgAdvanceEntityAnims,
      sizeof(kProCgAdvanceEntityAnims), (void*)HookCgAdvanceEntityAnims, (void**)&oCgAdvanceEntityAnims},
-    {"CG_DrawOverheadNames (second pass: player 1's tag instead of player 2's own)", 0x004b3d50, kProDrawOverheadNames,
+    {"CG_DrawOverheadNames (second pass: player 1's tag instead of player 2's own)", 0x004b3d20, kProDrawOverheadNames,
      sizeof(kProDrawOverheadNames), (void*)HookDrawOverheadNames, (void**)&oDrawOverheadNames},
-    {"CG_Player (diagnostics p2_body_trace)", 0x004e9650, kProCgPlayer, sizeof(kProCgPlayer), (void*)HookCgPlayer,
+    {"CG_Player (diagnostics p2_body_trace)", 0x004e95f0, kProCgPlayer, sizeof(kProCgPlayer), (void*)HookCgPlayer,
      (void**)&oCgPlayer},
-    {"R_AddDObjToScene (diagnostics p2_body_trace)", 0x004106f0, kProAddDObjToScene, sizeof(kProAddDObjToScene),
+    {"R_AddDObjToScene (diagnostics p2_body_trace)", 0x004106d0, kProAddDObjToScene, sizeof(kProAddDObjToScene),
      (void*)HookAddDObjToScene, (void**)&oAddDObjToScene},
 };

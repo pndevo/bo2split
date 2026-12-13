@@ -9,8 +9,8 @@
 
 // p_srvcmd_weapon=1: the server's weapon switch for a shadow player. The server tells a client
 // to change weapon with the reliable command "h <weapon id>" (GSC switchtoweapon); the cgame
-// runs it in CG_DispatchServerCommand (0x00511740, case 'h': CG_SelectWeapon 0x005369a0 when the
-// snapshot playerState holds the weapon). CG_ExecuteNewServerCommands (0x00512230) reads the
+// runs it in CG_DispatchServerCommand (0x005116c0, case 'h': CG_SelectWeapon 0x005369a0 when the
+// snapshot playerState holds the weapon). CG_ExecuteNewServerCommands (0x005121b0) reads the
 // commands of the one client connection at *0x010e8348, which is player 1's while the cgame
 // runs, so a shadow player's commands would be stored and never run. A perk machine takes the
 // points, gives the bottle, calls switchtoweapon and waits for "weapon_change_complete": without
@@ -57,8 +57,8 @@ void ShadowServerCommands(int slot, uint8_t* cg) {
             pendingUntil[slot] = GetTickCount() + 3000;
         }
         // "d <ms> <value>" and "( <ms> <value> <time type> <priority>": the blur a script puts
-        // on the player's view (the lava sends "d 800 3"). The cgame runs them as 0x005107f0
-        // and 0x005106e0 on the blur state of the local client; here that state is the shadow
+        // on the player's view (the lava sends "d 800 3"). The cgame runs them as 0x00510770
+        // and 0x00510660 on the blur state of the local client; here that state is the shadow
         // player's own (cgame_swap.cpp).
         if (text[0] == 'd' && text[1] == ' ') {
             int ms = 0;
@@ -78,7 +78,7 @@ void ShadowServerCommands(int slot, uint8_t* cg) {
         }
         // "2 2802 <name> <ms>": config string 0xaf2, the vision set of a player that is down
         // ("zombie_last_stand" 1000). The server sends it to that player alone; the cgame
-        // reads the string of player 1's connection (0x00526790), so a shadow player's set is
+        // reads the string of player 1's connection (0x00526710), so a shadow player's set is
         // started here on its own block, as that function does it.
         if (text[0] == '2' && text[1] == ' ' && atoi(text + 2) == engine::kCsVisionSetLastStand) {
             char name[0x40] = {};
@@ -95,7 +95,7 @@ void ShadowServerCommands(int slot, uint8_t* cg) {
         // by one, and from then on the server drops every message of a client that still
         // sends the old id: the player takes no input and raises no weapon (its playerState
         // on the server keeps the command time of the restart). The cgame takes the new id
-        // into the client struct of the connection that is player 1's (0x005592f0: config
+        // into the client struct of the connection that is player 1's (0x00559320: config
         // string 3 -> cl+0x2abc); a shadow player's own client struct gets it here.
         if (text[0] == '2' && text[1] == ' ' && atoi(text + 2) == 3) {
             const char* value = strchr(text + 2, ' ');

@@ -6,7 +6,7 @@
 // this DLL.
 //
 // Supported game image (identified by PE timestamp at 0x00400000):
-//   - Steam t6zm.exe (0x6a8332d9): everything above
+//   - Steam t6zm.exe of 2026-12-10 (0x6adf0aae, Steam build 26246213): everything above
 // Only the Steam build is supported. A table entry and the window-timer driver below exist for
 // Plutonium T6 r5354 (0x523dfd3e); that path is untested, installs no patches and only logs.
 //
@@ -86,7 +86,7 @@ struct GameBuild {
 };
 
 static const GameBuild kBuilds[] = {
-    {"Steam t6zm.exe", 0x6a8332d9, engine::kLocalClientCount, engine::kUiState, engine::kCg, engine::kCgs,
+    {"Steam t6zm.exe", engine::kSteamBuild, engine::kLocalClientCount, engine::kUiState, engine::kCg, engine::kCgs,
      engine::kClPtr, engine::kClcPtr, engine::kCtrlMap, engine::kPrimaryController, kSignInPatches,
      sizeof(kSignInPatches) / sizeof(kSignInPatches[0]), &kGamepadDriverHook, kSteamTraceHooks,
      sizeof(kSteamTraceHooks) / sizeof(kSteamTraceHooks[0])},
@@ -106,9 +106,35 @@ static DWORD g_nextStateLog;
 static uint32_t g_lastState[10];
 static unsigned g_frames;
 
+// The game executable is not the build this version was made for: the mod does nothing, and
+// the player is told why, on a thread of its own so that the game keeps running behind the
+// window.
+static DWORD WINAPI UnknownBuildNotice(LPVOID param) {
+    uint32_t ts = (uint32_t)(uintptr_t)param;
+    wchar_t text[768];
+    if (ts == engine::kSteamBuildBefore)
+        swprintf_s(text,
+                   L"Split-screen is off: this version of bo2split (v%hs) needs the game update of "
+                   L"10 December 2026 (Steam build 26246213), and this game does not have it yet.\n\n"
+                   L"Either let Steam update Black Ops II Zombies (go online once, then offline again), "
+                   L"or use bo2split v0.3.2, the last version for the game before that update.\n\n"
+                   L"Open the releases page in the browser now?",
+                   BO2SS_VERSION);
+    else
+        swprintf_s(text,
+                   L"Split-screen is off: this version of bo2split (v%hs) does not know this build of "
+                   L"Black Ops II Zombies (%08x). The game has probably been updated.\n\n"
+                   L"The game runs as it does without the mod. Look for a newer version of bo2split.\n\n"
+                   L"Open the releases page in the browser now?",
+                   BO2SS_VERSION, ts);
+    if (MessageBoxW(nullptr, text, L"bo2split", MB_TOPMOST | MB_SETFOREGROUND | MB_YESNO | MB_ICONWARNING) == IDYES)
+        OpenInBrowser(L"https://github.com/pndevo/bo2split/releases");
+    return 0;
+}
+
 static void InitOnGameThread() {
     uint32_t ts = ImageTimestamp(engine::kImageBase);
-    if (ts == 0x6a8332d9) {
+    if (ts == engine::kSteamBuild) {
         // The Steam client's state decides everything below, so wait for steam_api (at most
         // 3 s). Online the game stays as it is: no patch, no hook; the only work is saving
         // the script update the game fetches (ScriptUpdateWatch).
@@ -136,22 +162,23 @@ static void InitOnGameThread() {
         if (b.timestamp == ts) g_build = &b;
     if (!g_build) {
         Log("unknown game image at 0x00400000 (timestamp %08x); nothing patched", ts);
+        CloseHandle(CreateThread(nullptr, 0, UnknownBuildNotice, (LPVOID)(uintptr_t)ts, 0, nullptr));
         return;
     }
     Log("game build: %s (timestamp %08x), first XInput call on thread %lu", g_build->name, ts, GetCurrentThreadId());
     for (size_t i = 0; i < g_build->patchCount; ++i)
         ApplyBytePatch(g_build->patches[i]);
-    if (g_build->timestamp == 0x6a8332d9 && ReadIniInt(L"offline_fake_live", 1)) InstallFakeLiveJump();
-    if (g_build->timestamp == 0x6a8332d9 && LobbyJoinOn()) InstallDetour(kLobbyHintHook);
+    if (g_build->timestamp == engine::kSteamBuild && ReadIniInt(L"offline_fake_live", 1)) InstallFakeLiveJump();
+    if (g_build->timestamp == engine::kSteamBuild && LobbyJoinOn()) InstallDetour(kLobbyHintHook);
     if (g_build->driverHook) InstallDetour(*g_build->driverHook);
     if (TraceOn()) {
         g_stubPage = (uint8_t*)VirtualAlloc(nullptr, 65536, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
         for (size_t i = 0; i < g_build->traceHookCount; ++i)
             InstallDetour(g_build->traceHooks[i]);
     }
-    if (g_build->timestamp == 0x6a8332d9 && (DevWantsPadHook() || ReadIniInt(L"p2_input", 1)))
+    if (g_build->timestamp == engine::kSteamBuild && (DevWantsPadHook() || ReadIniInt(L"p2_input", 1)))
         InstallDetour(kGpadInjectHook);
-    if (g_build->timestamp == 0x6a8332d9 && ReadIniInt(L"p2_view_hook", 1)) {
+    if (g_build->timestamp == engine::kSteamBuild && ReadIniInt(L"p2_view_hook", 1)) {
         for (const Detour& d : kViewHooks)
             InstallDetour(d);
         for (const Detour& d : kViewPsHooks)
@@ -194,15 +221,15 @@ static void InitOnGameThread() {
             ApplyBytePatch(bp);
         EnlargeCommandBuffers();
     }
-    if (g_build->timestamp == 0x6a8332d9 && ReadIniInt(L"p2_enable", 1)) {
+    if (g_build->timestamp == engine::kSteamBuild && ReadIniInt(L"p2_enable", 1)) {
         g_p2.enabled = true;
         for (const Detour& d : kShadowClientHooks)
             InstallDetour(d);
         for (const Detour& d : kMoverHooks)
             InstallDetour(d);
     }
-    DevInstallHooks(g_build->timestamp == 0x6a8332d9);
-    if (g_build->timestamp == 0x6a8332d9) UpdateCheckStart();
+    DevInstallHooks(g_build->timestamp == engine::kSteamBuild);
+    if (g_build->timestamp == engine::kSteamBuild) UpdateCheckStart();
     for (DWORD pad = 0; pad < 4; ++pad) {
         uint8_t state[16];
         Log("pad %lu: %s", pad, pGetState && pGetState(pad, state) == ERROR_SUCCESS ? "connected" : "not connected");
@@ -233,7 +260,7 @@ static void LogStateIfChanged() {
         Log("state (frame %u): count=%u ui0.flags=%08x ui0.state=%u cg=%08x cgs=%08x cl=%08x clc=%08x map0.flags=%08x "
             "map0.ctrl=%u primary=%d sessionmode=%08x",
             g_frames, now[0], now[1], now[2], now[3], now[4], now[5], now[6], now[7], now[8], (int)now[9],
-            b.timestamp == 0x6a8332d9 ? Read32(engine::kSessionMode) : 0);
+            b.timestamp == engine::kSteamBuild ? Read32(engine::kSessionMode) : 0);
 }
 
 // Second driver, for hosts where XInputGetState never reaches this proxy (Plutonium is
@@ -303,7 +330,7 @@ void OnFrame() {
     static DWORD initTick;
     static bool autoDone;
     if (!initTick) initTick = t;
-    if (!autoDone && g_build->timestamp == 0x6a8332d9) {
+    if (!autoDone && g_build->timestamp == engine::kSteamBuild) {
         int after = ReadIniInt(L"auto_menu_after_ms", 1000);
         if (after > 0 && (LONG)(t - initTick) >= after) {
             autoDone = true;

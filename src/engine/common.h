@@ -7,30 +7,34 @@
 #include <cstdint>
 
 namespace engine {
-constexpr uintptr_t kImageBase = 0x00400000;     // image base of the game executable
-constexpr uintptr_t kFlushGumpSlot = 0x005525c0; // void (int slot): flushes the gump held by a slot
+constexpr uintptr_t kImageBase = 0x00400000; // image base of the game executable
+// PE timestamp of the game executable every address here belongs to: Steam build 26246213 of
+// 2026-12-10. kSteamBuildBefore is the build before it, which this version does not run on.
+constexpr uint32_t kSteamBuild = 0x6adf0aae;
+constexpr uint32_t kSteamBuildBefore = 0x6a8332d9;
+constexpr uintptr_t kFlushGumpSlot = 0x005525d0; // void (int slot): flushes the gump held by a slot
 constexpr uintptr_t kParty_CountMembers =
-    0x005600c0; // int (party*): the members with a status above 2 and without flag bit 2
-constexpr uintptr_t kParty_IsActive = 0x00562380; // char (party*)
-constexpr uintptr_t kParty_IsHost = 0x005623a0;   // char (party*)
+    0x005600e0; // int (party*): the members with a status above 2 and without flag bit 2
+constexpr uintptr_t kParty_IsActive = 0x005623a0; // char (party*)
+constexpr uintptr_t kParty_IsHost = 0x005623c0;   // char (party*)
 constexpr uintptr_t kCbufAddText =
-    0x006bbe40; // void (int lc, const char* text): appends command text to the command buffer, run later in the frame
+    0x006bbc50; // void (int lc, const char* text): appends command text to the command buffer, run later in the frame
 constexpr uintptr_t kExecCommandText =
-    0x006bd5f0; // void (int lc, int controller, const char* text): runs one console command text
-constexpr uintptr_t kGameModeSetMode = 0x006bed20;   // void (mode, value): 2 = local split-screen
-constexpr uintptr_t kSetGametype = 0x006bfe90;       // void (const char* gametype, 1, 0)
-constexpr uintptr_t kSessionModeSetBit = 0x006c05e0; // void (bit, value): bit 0 = offline, 1 = system link
-constexpr uintptr_t kMSG_Init = 0x006cfbb0;     // void (msg*, void* buffer, int size): sets up a message over a buffer
-constexpr uintptr_t kDvar_GetBool = 0x00755e50; // char (dvar*): type at dvar+0x10 == 1 -> byte at dvar+0x18
+    0x006bd400; // void (int lc, int controller, const char* text): runs one console command text
+constexpr uintptr_t kGameModeSetMode = 0x006beb30;   // void (mode, value): 2 = local split-screen
+constexpr uintptr_t kSetGametype = 0x006bfca0;       // void (const char* gametype, 1, 0)
+constexpr uintptr_t kSessionModeSetBit = 0x006c03f0; // void (bit, value): bit 0 = offline, 1 = system link
+constexpr uintptr_t kMSG_Init = 0x006cf9f0;     // void (msg*, void* buffer, int size): sets up a message over a buffer
+constexpr uintptr_t kDvar_GetBool = 0x00755d70; // char (dvar*): type at dvar+0x10 == 1 -> byte at dvar+0x18
 constexpr uintptr_t kDvarIntValue =
-    0x00755e80; // int (dvar*): the int value of the dvar passed (read for gpad_debug, the dive minimum speed, the client slot count)
-constexpr uintptr_t kDvarSetString = 0x00758c40; // void (dvar*, const char* value): sets the string value of a dvar
-constexpr uintptr_t kScr_AddInt = 0x007ed870;    // void (int inst, int value): adds an int to the script call
+    0x00755da0; // int (dvar*): the int value of the dvar passed (read for gpad_debug, the dive minimum speed, the client slot count)
+constexpr uintptr_t kDvarSetString = 0x00758ae0; // void (dvar*, const char* value): sets the string value of a dvar
+constexpr uintptr_t kScr_AddInt = 0x007edd40;    // void (int inst, int value): adds an int to the script call
 constexpr uintptr_t kScriptArgInt =
-    0x007f2ef0; // int (int inst, int index): the int argument of the running script builtin
+    0x007f33c0; // int (int inst, int index): the int argument of the running script builtin
 constexpr uintptr_t kScriptArgString =
-    0x007f3480; // const char* (int inst, int index): the string argument of the running script builtin
-constexpr uintptr_t kFfotdLoadStep = 0x0086c240;      // void (): loads the fix-of-the-day zone, then the settings file
+    0x007f3950; // const char* (int inst, int index): the string argument of the running script builtin
+constexpr uintptr_t kFfotdLoadStep = 0x0086c7c0;      // void (): loads the fix-of-the-day zone, then the settings file
 constexpr uintptr_t kIatXInputGetState = 0x00b07504;  // import table slot of XInputGetState (the next two slots follow)
 constexpr uintptr_t kParty = 0x011c7550;              // party (members from +0x208, 0x148 bytes each)
 constexpr uintptr_t kPartyHostStartFlag = 0x011d0aad; // byte: the host "start game" flag
@@ -43,7 +47,7 @@ constexpr uintptr_t kMaxClientsDvar =
     0x02504468;                              // dvar*, read with kDvarIntValue: the number of client slots (maxClients)
 constexpr uintptr_t kQportBase = 0x0270cb38; // Netchan qport = base + lc
 constexpr uintptr_t kGumpLoading =
-    0x0279fa1c; // int, nonzero while a gump is being loaded (cleared when the load has finished, 0x006dd810)
+    0x0279fa1c; // int, nonzero while a gump is being loaded (cleared when the load has finished, 0x006dd360)
 constexpr uintptr_t kFfotdBuffer = 0x02edd9c8;       // fix-of-the-day download buffer (0x20000 bytes)
 constexpr uintptr_t kFfotdSize = 0x02f1da10;         // size of the downloaded fix-of-the-day zone
 constexpr uintptr_t kFfotdFetched = 0x02f1da24;      // byte

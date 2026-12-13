@@ -149,7 +149,7 @@ bool P2AllocateClient() {
     return true;
 }
 
-// Replays ConnectLocalClientToServer (0x00557c10) for the shadow client: the server
+// Replays ConnectLocalClientToServer (0x00557c40) for the shadow client: the server
 // address is the one client 0 is connected to.
 static void ShadowDrainLoopback(int channel);
 void P2StartConnect() {
@@ -203,7 +203,7 @@ static const char* ConnStateName(uint32_t s) {
 
 // Appends one usercmd per frame once a snapshot has arrived, so the server moves the
 // client from CS_PRIMED to CS_ACTIVE (ClientBegin -> player spawns).
-// usercmd_s (0x3c bytes), layout from MSG_WriteDeltaUsercmdKey (0x006d25f0):
+// usercmd_s (0x3c bytes), layout from MSG_WriteDeltaUsercmdKey (0x006d2430):
 //   +0 serverTime, +4 buttons, +8 buttons2, +0xc angles[3] (ANGLE2SHORT as int),
 //   +0x18 weapon, +0x1c offhand, +0x20 (weapon-related, 26 bits), +0x24 forwardmove (char),
 //   +0x25 rightmove (char), +0x27/+0x28 (chars), +0x2a/+0x30/+0x32/+0x38/+0x3a shorts, +0x34..0x36 bytes.
@@ -289,7 +289,7 @@ static void ReadPlayerInput(int player, float dtMs, PlayerInput* in) {
     // edge (a per-axis cut would jump from 0 to 20 % of the full rate and allow no fine aim), then a
     // response curve (look_curve, percent exponent: 100 = linear, 150 = finer around the
     // centre, same full rate). look_ads_scale (percent) slows the turn while LT is held.
-    // With look_native the curve is the game's own (0x0048d0e0): the stick travel times the
+    // With look_native the curve is the game's own (0x0048d0c0): the stick travel times the
     // value of the graph aim_input_graph_index names at that travel (the graphs lie at
     // engine::kAimInputGraphs), and with aim_scale_view_axis the smaller axis shrinks by the
     // difference of the two, so a turn that is nearly level stays level.
@@ -334,7 +334,7 @@ static void ReadPlayerInput(int player, float dtMs, PlayerInput* in) {
     in->rx = rx;
     in->ry = ry;
     if (native) {
-        // The turn rates the game gives player 1's pad (0x0048d4e0): per axis the rate of the
+        // The turn rates the game gives player 1's pad (0x0048d4c0): per axis the rate of the
         // dvars aim_turnrate_yaw / _pitch (260 and 90 degrees per second), blended to
         // aim_turnrate_yaw_ads / _pitch_ads (90 and 55) by the aim-down-sights fraction, times
         // the field of view factor of the player's view (1.0 at a field of view of 65, smaller
@@ -425,7 +425,7 @@ static void P2FillUsercmdFromPad(uint8_t* cmd, float dtMs) {
     u->buttons = buttons;
     u->buttons2 = buttons2;
     // Weapon ids: the usercmd tells the server which weapon the player wants. Player 2 asks
-    // for the weapon its own snapshot playerState holds (BG_GetWeapon 0x008db250 on cl+0x70:
+    // for the weapon its own snapshot playerState holds (BG_GetWeapon 0x008db720 on cl+0x70:
     // ps+0x1b8, or +0x1cc/+0x1a4 in the alt/offhand states), so a weapon switch of player 1
     // never carries over (p2_own_weapon=1). Offhand ids still come from player 1's latest
     // usercmd. p2_own_weapon=2: the ids player 2's cgame block selected in the last second
@@ -572,7 +572,7 @@ static void P2PushUsercmd() {
 
 // ProcessClientLoopbackPackets has register arguments (compiler-chosen): EDI = localClientNum,
 // ESI = msg_t* initialised with MSG_Init(msg, buffer, 0x10000), exactly as its only caller
-// (0x006c44c0) sets them up.
+// (0x006c42c0) sets them up.
 static uint8_t g_shadowMsgBuf[0x10000];
 static uint8_t g_shadowMsg[0x30];
 static __declspec(naked) void CallProcessLoopbackLc0() {
@@ -581,7 +581,7 @@ static __declspec(naked) void CallProcessLoopbackLc0() {
         push edi
         xor edi, edi
         lea esi, g_shadowMsg
-        mov eax, 0x006c4430
+        mov eax, 0x006c4230
         call eax
         pop edi
         pop esi
@@ -1042,7 +1042,7 @@ static __declspec(naked) void HookComError() {
 }
 static const uint8_t kProComError[] = {0x53, 0x56, 0x33, 0xdb, 0x53};
 
-// IsPrimaryLocalClient(lc) (0x00966230) folded to lc == 0: in the player-2 context the cgame
+// IsPrimaryLocalClient(lc) (0x00966760) folded to lc == 0: in the player-2 context the cgame
 // must not run the primary-only paths (renderer/sound/UI resets in CG_Init).
 typedef char(__cdecl* IsPrimary_t)(int);
 static IsPrimary_t oIsPrimary;
@@ -1051,7 +1051,7 @@ static char __cdecl HookIsPrimary(int lc) {
 }
 static const uint8_t kProIsPrimary[] = {0x33, 0xc0, 0x39, 0x44, 0x24, 0x04};
 
-// Script builtin getnumexpectedplayers (0x0061c300): in a session-mode game it counts the
+// Script builtin getnumexpectedplayers (0x0061c080): in a session-mode game it counts the
 // connected server clients, otherwise the party members (at least 1). The zombies scripts
 // spawn everybody who is in by the time this many players are connected; later arrivals
 // spectate until the round ends. With the shadow client enabled the answer is at least 2,
@@ -1059,7 +1059,7 @@ static const uint8_t kProIsPrimary[] = {0x33, 0xc0, 0x39, 0x44, 0x24, 0x04};
 static void* oGetNumExpectedPlayers;
 static void __cdecl HookGetNumExpectedPlayers() {
     int n = 0;
-    if (((char(__cdecl*)(int))0x006c31e0)(0)) {
+    if (((char(__cdecl*)(int))0x006c2ff0)(0)) {
         int maxClients = engine::DvarIntValue(*(void**)engine::kMaxClientsDvar);
         const uint8_t* cl = *(const uint8_t**)engine::kSvClients;
         for (int i = 0; i < maxClients; ++i)
@@ -1081,11 +1081,11 @@ static void __cdecl HookGetNumExpectedPlayers() {
 static const uint8_t kProGetNumExpectedPlayers[] = {0x56, 0x33, 0xf6, 0x56, 0xe8};
 
 const Detour kShadowClientHooks[] = {
-    {"getnumexpectedplayers (>= 2 with shadow client)", 0x0061c300, kProGetNumExpectedPlayers,
+    {"getnumexpectedplayers (>= 2 with shadow client)", 0x0061c080, kProGetNumExpectedPlayers,
      sizeof(kProGetNumExpectedPlayers), (void*)HookGetNumExpectedPlayers, &oGetNumExpectedPlayers},
-    {"IsPrimaryLocalClient (0 in shadow context)", 0x00966230, kProIsPrimary, sizeof(kProIsPrimary),
+    {"IsPrimaryLocalClient (0 in shadow context)", 0x00966760, kProIsPrimary, sizeof(kProIsPrimary),
      (void*)HookIsPrimary, (void**)&oIsPrimary},
-    {"Com_Error (shadow client reset)", 0x006c3990, kProComError, sizeof(kProComError), (void*)HookComError,
+    {"Com_Error (shadow client reset)", 0x006c37a0, kProComError, sizeof(kProComError), (void*)HookComError,
      &oComError},
     {"CL_InitCGame (skip for shadow client)", 0x005465d0, kProInitCGame, sizeof(kProInitCGame), (void*)HookInitCGame,
      (void**)&oInitCGame},

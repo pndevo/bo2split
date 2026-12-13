@@ -10,19 +10,19 @@ namespace engine {
 constexpr uintptr_t kCompareClientFields =
     0x00493a30; // void (set, lc, entNum, oldBase, newBase, force, demoJump): queues the changed client fields of a set
 constexpr uintptr_t kBG_FindPlayerWeapon =
-    0x0049a0e0; // int (uint8_t* client, int weapon): the entry of the weapon in the playerState weapon list, 0 if it is not there
-constexpr uintptr_t kCG_ScoresUp = 0x004ac5a0;                // void (int lc): closes the scoreboard
-constexpr uintptr_t kCG_ScoresDown = 0x004ac5e0;              // void (int lc): opens the scoreboard
-constexpr uintptr_t kCG_ProcessPlayerNotetracks = 0x004ba6e0; // void (int lc, int clientNum)
+    0x0049f490; // int (uint8_t* client, int weapon): the entry of the weapon in the playerState weapon list, 0 if it is not there
+constexpr uintptr_t kCG_ScoresUp = 0x004ac570;                // void (int lc): closes the scoreboard
+constexpr uintptr_t kCG_ScoresDown = 0x004ac5b0;              // void (int lc): opens the scoreboard
+constexpr uintptr_t kCG_ProcessPlayerNotetracks = 0x004ba690; // void (int lc, int clientNum)
 constexpr uintptr_t kCG_AdvanceDObjAnimByFrametime =
-    0x004bb0b0; // void (cg, dobj, flags): advances the animation of a DObj by the frame time
-constexpr uintptr_t kCG_CalcEntityLerpPositions = 0x004bfc40; // void (int lc, cent)
-constexpr uintptr_t kCG_AddEntityByType = 0x004c0750;         // void (lc, cent, cg): the add by type
-constexpr uintptr_t kCG_SendHudInfoEvent = 0x0050fe30;        // void (int lc, int type)
+    0x004bb060; // void (cg, dobj, flags): advances the animation of a DObj by the frame time
+constexpr uintptr_t kCG_CalcEntityLerpPositions = 0x004bfbe0; // void (int lc, cent)
+constexpr uintptr_t kCG_AddEntityByType = 0x004c06f0;         // void (lc, cent, cg): the add by type
+constexpr uintptr_t kCG_SendHudInfoEvent = 0x0050fdb0;        // void (int lc, int type)
 constexpr uintptr_t kCG_UpdateShellshock =
-    0x00512d40; // void (int lc, entry, int start, int duration): sound, look scale, view kick and vision set of a
+    0x00512cc0; // void (int lc, entry, int start, int duration): sound, look scale, view kick and vision set of a
                 // shellshock, once per view pass
-constexpr uintptr_t kShellshockNoise = 0x00b23560;   // pairs of floats (pitch, yaw), 128 plus 3: the view kick's noise
+constexpr uintptr_t kShellshockNoise = 0x00b23550;   // pairs of floats (pitch, yaw), 128 plus 3: the view kick's noise
 constexpr uintptr_t kCG_SelectWeapon = 0x005369a0;   // void (int lc, playerState*, int weapon)
 constexpr uintptr_t kCG_ActionSlotDown = 0x0053a3e0; // void (int lc, int slot 0..3)
 constexpr uintptr_t kCG_WeapNext_f = 0x0053be10;     // CG_WeapNext_f
@@ -30,27 +30,27 @@ constexpr uintptr_t kCG_WeapPrev_f = 0x0053be50;     // CG_WeapPrev_f
 constexpr uintptr_t kCL_SendCmd =
     0x00541180; // void (int lc): the command packet send step, reads the ready-to-send check first
 constexpr uintptr_t kCL_CheckForResend = 0x00550c90; // void (int lc): getchallenge / connect
-constexpr uintptr_t kCL_ToggleMenu = 0x00556870;     // void (int lc): opens or closes menu 3 in state 10
-constexpr uintptr_t kCom_GetClientDObj = 0x006cab90; // void* (handle, lc): the DObj of an entity through the handle map
+constexpr uintptr_t kCL_ToggleMenu = 0x005568a0;     // void (int lc): opens or closes menu 3 in state 10
+constexpr uintptr_t kCom_GetClientDObj = 0x006ca990; // void* (handle, lc): the DObj of an entity through the handle map
 constexpr uintptr_t kGetLoopbackPacket =
-    0x006d3290; // int (int channel, from, msg): the next packet of a loopback channel, 0 when empty
-constexpr uintptr_t kSND_QueueDisconnectListener = 0x00838ea0; // void (int lc): queues sound command 7
+    0x006d30d0; // int (int channel, from, msg): the next packet of a loopback channel, 0 when empty
+constexpr uintptr_t kSND_QueueDisconnectListener = 0x00839410; // void (int lc): queues sound command 7
 constexpr uintptr_t kSND_QueueSetListener =
-    0x00838ed0;                                 // void (lc, clientNum, team, origin, axis): queues sound command 8
-constexpr uintptr_t kBG_GetWeapon = 0x008db250; // int (playerState*): the weapon the playerState holds
+    0x00839440;                                 // void (lc, clientNum, team, origin, axis): queues sound command 8
+constexpr uintptr_t kBG_GetWeapon = 0x008db720; // int (playerState*): the weapon the playerState holds
 constexpr uintptr_t kBG_TakePlayerWeapon =
-    0x008db350; // void (client, weapon): removes the weapon from the playerState list
+    0x008db820; // void (client, weapon): removes the weapon from the playerState list
 constexpr uintptr_t kBG_WeaponFireRecoil =
-    0x008e0a90; // void (ps, weapon kick, view kick velocity, ..): the weapon kick of one shot
+    0x008e0f60; // void (ps, weapon kick, view kick velocity, ..): the weapon kick of one shot
 constexpr uintptr_t kBG_GetWeaponDef =
-    0x008e46a0; // uint8_t* (int weapon): the weapon def (+0x2c inventory type, 0 = primary)
-constexpr uintptr_t kBG_IsDualWield = 0x008e8980; // bool (int weapon): true for a dual wield weapon
+    0x008e4b70; // uint8_t* (int weapon): the weapon def (+0x2c inventory type, 0 = primary)
+constexpr uintptr_t kBG_IsDualWield = 0x008e8e50; // bool (int weapon): true for a dual wield weapon
 constexpr uintptr_t kCG_SendHudUpdateEvents =
-    0x0094ded0; // void (int lc, int flag): sends the hud_update events for the changed playerState fields
+    0x0094e370; // void (int lc, int flag): sends the hud_update events for the changed playerState fields
 constexpr uintptr_t kPadGlyphTable = 0x00c85420;     // 16 entries of { int key; const char* name }
 constexpr uintptr_t kPrimaryController = 0x00c9025c; // primary controller
-constexpr uintptr_t kFireRecoilParam = 0x00ca1588;   // last argument of BG_WeaponFireRecoil in the engine's own call
-// The pad turn rates of player 1 (0x0048d4e0), float value of each dvar at +0x18.
+constexpr uintptr_t kFireRecoilParam = 0x00ca1598;   // last argument of BG_WeaponFireRecoil in the engine's own call
+// The pad turn rates of player 1 (0x0048d4c0), float value of each dvar at +0x18.
 constexpr uintptr_t kAimInputGraphIndexDvar = 0x00f85e54;   // dvar* aim_input_graph_index (int)
 constexpr uintptr_t kAimInputGraphEnabledDvar = 0x00f85e6c; // dvar* aim_input_graph_enabled (bool)
 constexpr uintptr_t kAimInputGraphs =
@@ -59,16 +59,16 @@ constexpr size_t kAimInputGraphSize = 0x148;
 constexpr int kAimInputGraphCount = 4;
 constexpr uintptr_t kAimScaleViewAxisDvar = 0x00f86400; // dvar* aim_scale_view_axis (bool)
 constexpr uintptr_t kCG_PlayWeaponFlash =
-    0x005304a0; // void (lc, dobj handle, weapon, bool view weapon, tag name): plays the weapon's flash effect on that tag
+    0x00530420; // void (lc, dobj handle, weapon, bool view weapon, tag name): plays the weapon's flash effect on that tag
 constexpr uintptr_t kCG_EjectWeaponBrass =
     0x00533b20; // void (lc, int* entity number, weapon, tag name, bool left hand, bool): plays the weapon's shell eject effect
 constexpr uintptr_t kBG_GetViewFlashEffect =
-    0x008e9100; // uint8_t* (int weapon): the effect definition of the weapon's first-person muzzle flash, or null
+    0x008e95d0; // uint8_t* (int weapon): the effect definition of the weapon's first-person muzzle flash, or null
 constexpr uintptr_t kCG_PlayEffectOnTag =
-    0x004c2250; // int (lc, effect def, dobj handle, tag name, weapon def + 0x7c, axis): plays the effect on that tag of the DObj, returns the effect's handle (0 = none)
-constexpr uintptr_t kFX_EffectFromHandle = 0x005c7850; // uint8_t* (fx system, handle): the effect of a handle
+    0x004c21f0; // int (lc, effect def, dobj handle, tag name, weapon def + 0x7c, axis): plays the effect on that tag of the DObj, returns the effect's handle (0 = none)
+constexpr uintptr_t kFX_EffectFromHandle = 0x005c7600; // uint8_t* (fx system, handle): the effect of a handle
 // The bolt word of an effect: what it is bound to. Bits 8 and 9 the kind (0 = nothing, 1 = a
-// bone of a DObj: every update of the effect, 0x005c9290, reads the bone's place again), bits
+// bone of a DObj: every update of the effect, 0x005c8ff0, reads the bone's place again), bits
 // 10 to 20 the DObj handle, bits 22 to 30 the bone. kFxBoltNone is what the engine writes when
 // the bone is gone: the effect keeps the place it has.
 constexpr int kFxEffectBolt = 0xb4;
@@ -77,9 +77,9 @@ constexpr unsigned kFxBoltNone = 0x7fdffc00;
 constexpr uintptr_t kTagFlashName = 0x02405500; // uint16: the script string "tag_flash"
 constexpr int kViewWeaponDObjHandle = 0x700;    // plus the local client: the first-person weapon's DObj
 constexpr uintptr_t kCG_PlayRumbleOnClient =
-    0x004ef8a0; // void (lc, const char* name): starts a rumble on the player of the snapshot
+    0x004ef820; // void (lc, const char* name): starts a rumble on the player of the snapshot
 constexpr uintptr_t kGraphFloat_GetValue =
-    0x006cd610; // float (graph*, float fraction): the graph's value at the fraction
+    0x006cd440; // float (graph*, float fraction): the graph's value at the fraction
 constexpr uintptr_t kAimAccelTurnrateEnabledDvar = 0x00f85e24; // dvar* aim_accel_turnrate_enabled (bool)
 constexpr uintptr_t kAimTurnrateYawDvar = 0x00f85e34;          // dvar* aim_turnrate_yaw
 constexpr uintptr_t kAimTurnratePitchAdsDvar = 0x00f85e64;     // dvar* aim_turnrate_pitch_ads
@@ -92,18 +92,18 @@ constexpr size_t kAimStateFovTurnScale =
     0xcc; // float: tanHalfFovY of the view * 2.0929, the turn rate's field of view factor
 // The blur a script puts on a player's view (GSC setblur), one state per local client outside
 // the cgame block. The view setup reads its current value into cg+0x4dae8 in every pass
-// (0x004b03a0), the frame of a pass advances it (0x004b0500).
+// (0x004b0370), the frame of a pass advances it (0x004b04d0).
 constexpr uintptr_t kScriptBlur = 0x00fbc668; // state of local client 0
 constexpr size_t kScriptBlurSize = 0x1c;      // bytes per local client
 constexpr uintptr_t kCG_ScriptBlurFade =
-    0x004b03c0; // void (lc, ms, float value): that blur now, fading out over the time
+    0x004b0390; // void (lc, ms, float value): that blur now, fading out over the time
 constexpr uintptr_t kCG_ScriptBlurSet =
-    0x004b0330; // void (lc, ms, float value, int time type, int priority): blur towards the value over the time
-constexpr uintptr_t kCG_ScriptBlurReset = 0x004b0420; // void (lc): no blur
+    0x004b0300; // void (lc, ms, float value, int time type, int priority): blur towards the value over the time
+constexpr uintptr_t kCG_ScriptBlurReset = 0x004b03f0; // void (lc): no blur
 // bool (lc, slot, style, const char* name, int ms): blends the vision set slot to the named set
 // over the time. The cgame calls it with slot 7 and style 3 when config string 0xaf2 (the last
-// stand set: "<name> <ms>") changes (0x00526790).
-constexpr uintptr_t kCG_VisionSetStartLerpTo = 0x005264f0;
+// stand set: "<name> <ms>") changes (0x00526710).
+constexpr uintptr_t kCG_VisionSetStartLerpTo = 0x00526470;
 constexpr int kCsVisionSetLastStand = 0xaf2;
 constexpr uintptr_t kOverheadNameList = 0x00fbc7f8;  // overhead name list: 16 bytes per entry, the entity number first
 constexpr uintptr_t kOverheadNameCount = 0x00fbd2f0; // overhead name list: count

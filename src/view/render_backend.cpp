@@ -4,13 +4,13 @@
 #include "engine/offsets.h"
 #include <d3d11_1.h>
 
-// Backend: R_SetRenderTargetViewport (0x0046ad90, ESI = state, [esp+4] = target id) sets the
+// Backend: R_SetRenderTargetViewport (0x0046ad80, ESI = state, [esp+4] = target id) sets the
 // D3D11 viewport to the full target whenever the render target changes. With several views the
 // current view's viewport (view data +0x150, from the frontend data the backend is executing,
 // 0x0350c884) is applied after it via ID3D11DeviceContext::RSSetViewports (vtable +0xb0).
 // ID3D11DeviceContext::RSSetViewports (vtable slot 44) is hooked in the context's vtable: while
 // the views are drawn, every full-screen viewport (the render-target switch, the viewmodel
-// depth-range switch in 0x0046b7b0 and its inline copies, ...) becomes the current view's
+// depth-range switch in 0x0046b7a0 and its inline copies, ...) becomes the current view's
 // rect from the backend view data (0x0350c884 + 0x474208 index, + 0x474210 views, stride 0xc50,
 // rect at +0x150). Depth range is kept.
 static void BeLog(const char* what, uintptr_t ret, const float* vps, const uint8_t* state);
@@ -22,10 +22,10 @@ static DWORD g_beThread; // render thread: the one doing the render-target switc
 // The backend (render thread) cannot use the frontend view index (+0x474208): it executes
 // view 1's command buffer while the frontend already builds view 2 with index 1, so hooks
 // keyed on the index flicker with the timing. Instead the view rect travels with the
-// buffer: R_IssueRenderCommands (0x0041c800, frontend; flags bit 1 = present) pushes the
+// buffer: R_IssueRenderCommands (0x0041c7e0, frontend; flags bit 1 = present) pushes the
 // rect of the pass whose buffer it issues (mid-frame issue = pass 0, final = pass 1) keyed
 // by the frontend data block it enqueues (the value of 0x033487d8 at the call; the two
-// blocks alternate), and the render thread's dequeue (0x006dc7f0, InterlockedExchange of the
+// blocks alternate), and the render thread's dequeue (0x006dc340, InterlockedExchange of the
 // single queue slot, returns that block) looks it up into g_beRect for the backend hooks
 // (p2_be_rect=1). A plain FIFO of rects is not possible: while the render thread runs
 // synchronously (loading, vid_restart) the issue executes the commands inline without an
@@ -63,7 +63,7 @@ void __cdecl HookIssueRenderCommands(unsigned flags) {
         }
     }
     // p2_issue_2d=1: the backend runs the resolve to the backbuffer and the 2D command list
-    // (RB_ExecuteRenderCommands tail 0x0043cb80) only when the issue flags have bit 1 (present)
+    // (RB_ExecuteRenderCommands tail 0x0043cb60) only when the issue flags have bit 1 (present)
     // or bit 4 (0x10) set. The mid-frame issue of the first pass carries 0/1, so its HUD, hint
     // texts and LUI draw would never run; with bit 4 they run in the first pass's own buffer. Needs
     // the half scissor on the backbuffer too (p2_rt_rect=3), or the second pass's resolve
@@ -152,7 +152,7 @@ LONG __cdecl HookDequeueRenderBuffer() {
     return v;
 }
 const uint8_t kProDequeueRenderBuffer[] = {0x6a, 0x00, 0x68, 0x30, 0xf7, 0x79, 0x02};
-// 0x00423fc0 (render thread, first step of the resolve 0x00425940): when the frontend data
+// 0x00423fa0 (render thread, first step of the resolve 0x00425920): when the frontend data
 // holds exactly one view and its display rect (view data +0x160..+0x16c) is not the whole
 // screen, it draws the frame image (0x03944aac) into that rect with UVs 0..1 on target 2: the
 // backdrop for a single shrunken view. The first pass's buffer is such a case once its
@@ -175,20 +175,20 @@ static void __stdcall HookRSSetViewports(void* ctx, unsigned n, const float* vps
             vps[2], vps[3], vps[4], vps[5], (unsigned)(uintptr_t)_ReturnAddress());
     }
     // Only the depth-range re-sends are rewritten (identified by their return address:
-    // 0x0046b7b0 and the inline copies in 0x00472370, 0x00473d30, 0x004743f0, 0x00474870). They
+    // 0x0046b7a0 and the inline copies in 0x00472350, 0x00473d10, 0x004743d0, 0x00474850). They
     // carry the state rect, which the render-target switch resets to full screen; everything
     // drawn after such a switch (viewmodel, transparents, decals) would cover both views. The
-    // copy in 0x00472370 (returns to 0x0047258d) runs only in frames that draw an effect of
+    // copy in 0x00472350 (returns to 0x0047256d) runs only in frames that draw an effect of
     // the first-person weapon: with the full-screen rect the muzzle flash sat where the muzzle
     // would be on an undivided screen.
     uintptr_t ret = (uintptr_t)_ReturnAddress();
     BeLog("rsvp", ret, vps, nullptr);
-    // 0x0046b7b0 ends at 0x0046b852; its RSSetViewports call returns to 0x0046b84f (a bound
-    // of 0x0046b830 would miss it and leave full-screen viewports in the second pass: a
+    // 0x0046b7a0 ends at 0x0046b842; its RSSetViewports call returns to 0x0046b83f (a bound
+    // of 0x0046b820 would miss it and leave full-screen viewports in the second pass: a
     // flickering right half with player 1's scene elements and the weapon at the window centre).
-    bool weaponFxSite = ret >= 0x00472370 && ret < 0x004727d6 && ReadIniInt(L"p_fx_weapon_rect", 1);
+    bool weaponFxSite = ret >= 0x00472350 && ret < 0x004727b6 && ReadIniInt(L"p_fx_weapon_rect", 1);
     bool depthRangeSite =
-        (ret >= 0x0046b7b0 && ret < 0x0046b860) || (ret >= 0x00473d30 && ret < 0x00475000) || weaponFxSite;
+        (ret >= 0x0046b7a0 && ret < 0x0046b850) || (ret >= 0x00473d10 && ret < 0x00474fe0) || weaponFxSite;
     if (g_viewOverride && g_vpHook && n == 1 && vps && depthRangeSite) {
         int sw = *(int*)engine::kScreenWidth, sh = *(int*)engine::kScreenHeight;
         if (vps[0] == 0.0f && vps[1] == 0.0f && (int)vps[2] == sw && (int)vps[3] == sh) {
@@ -250,7 +250,7 @@ static void __stdcall HookClearRTV(void* ctx, void* rtv, const float* color) {
 // stays the full target (post-process quads keep their UVs).
 typedef void(__stdcall* RSSetScissorRects_t)(void*, unsigned, const RECT*);
 static RSSetScissorRects_t oRSSetScissorRects;
-// The engine's own scissor (open 0 0 8192 8192 at 0x004679bf, the screen at 0x0042c2ac, ...)
+// The engine's own scissor (open 0 0 8192 8192 at 0x004679af, the screen at 0x0042c28c, ...)
 // is remembered and, while the view-half scissor is active (p2_rt_rect>=3, screen-sized
 // target), cut down to the half: the engine re-sending its scissor (ADS, UI clip rects, ...)
 // would otherwise open the whole target again for the pass, and the present after pass 0 would
@@ -299,7 +299,7 @@ static void __stdcall HookDrawIndexed(void* ctx, unsigned a, unsigned b, int c) 
     InterlockedIncrement(&g_drawCount);
     oDrawIndexed(ctx, a, b, c);
 }
-// RB_ResolveViews (0x00425940, render thread): the per-view part of a buffer (resolve and the
+// RB_ResolveViews (0x00425920, render thread): the per-view part of a buffer (resolve and the
 // 2D list of each view: HUD, hints, name tags) ends here. What follows in RB_ResolveAndDraw2D
 // is the frame's own 2D list (menus, pause screen, scoreboard, fps counter), drawn once for
 // the whole screen from the second pass's buffer. With the half scissor still on, a menu
@@ -311,7 +311,7 @@ static void __stdcall HookDrawIndexed(void* ctx, unsigned a, unsigned b, int c) 
 // ID3D11DeviceContext1::ClearView (a clear of a rect; ClearRenderTargetView takes the whole
 // target). The backbuffer's view is entry 1 of the render target table (0x03944a24, 0x14 bytes
 // per id: colour view, depth view, width and height as words; R_SetRenderTargetViewport
-// 0x0046ad90 binds from it). Entry 0 is empty; entry 1 is the only screen-sized one without a
+// 0x0046ad80 binds from it). Entry 0 is empty; entry 1 is the only screen-sized one without a
 // depth view next to the resolve targets. Note for the
 // hooks above: state+0x534c still holds the previous target's id when OnAfterSetTargetViewport
 // runs (the logged ids are one switch behind the logged sizes).
@@ -361,11 +361,11 @@ void __cdecl HookResolveViews() {
 }
 const uint8_t kProResolveViews[] = {0x55, 0x8b, 0xec, 0x83, 0xe4, 0xf8};
 
-// RB_Draw3D (0x0043c630, render thread, once per issued buffer). Every new sample of the entity
-// light cache (R_GetEntityLightCacheHandle 0x00457970 -> 0x0044b840) appends a patch to the
+// RB_Draw3D (0x0043c610, render thread, once per issued buffer). Every new sample of the entity
+// light cache (R_GetEntityLightCacheHandle 0x00457960 -> 0x0044b820) appends a patch to the
 // frontend buffer ("modelLightingPatchList": count fe+0x462c68, entries of 0x384 bytes from
 // fe+0xdec68, first word = cache slot). The backend writes the patches into the model lighting
-// texture in 0x00457da0(list, count), called only at the end of 0x0043bb60, and that function
+// texture in 0x00457d90(list, count), called only at the end of 0x0043bb40, and that function
 // runs only for an issue with flag bit 1 (present), after the buffer was drawn. A moving entity
 // takes a new slot every frame, so it is always drawn with what the slot held before; in the
 // split the slots of the two passes mix (one view gets the slot of something in the other
@@ -394,7 +394,7 @@ void __cdecl HookRbDraw3D() {
                 g_bePass, n, early ? " (written before the draw)" : "");
         }
         if (early) {
-            ((void(__cdecl*)(void*, int))0x00457da0)(fe + 0xdec68, n);
+            ((void(__cdecl*)(void*, int))0x00457d90)(fe + 0xdec68, n);
             *count = 0;
         }
     }
@@ -449,7 +449,7 @@ static void InstallRSSetViewportsHook(void* ctx) {
 }
 
 void* oSetTargetViewport;
-// The depth-range switch for the viewmodel (0x0046b7b0 and inline copies) re-sends the
+// The depth-range switch for the viewmodel (0x0046b7a0 and inline copies) re-sends the
 // viewport from the state's rect (+0x5328 x, +0x532c y, +0x5330 w, +0x5334 h) with the
 // depth range (+0x116c min, +0x1168 max); the rect is stored there too so that re-send
 // keeps the half-screen view.
