@@ -6,10 +6,10 @@
 #include "view/view_private.h"
 
 // p2_view=1: split the screen with the engine's own multi-viewport loop.
-// UpdateScreenRenderLocalViews (0x0055c100) counts active local clients, sets
+// UpdateScreenRenderLocalViews (0x0055c130) counts active local clients, sets
 // r_num_viewports and draws each view via DrawActiveFrameLocalClient0 (EAX = lc) with
-// the viewport switch (0x0041c800) in between. Its three loops are bounded by
-// MAX_LOCAL_CLIENTS = 1 ("cmp ebp,1" at 0x0055c3f2 / 0x0055c480 / 0x0055c58e); they are
+// the viewport switch (0x0041c7e0) in between. Its three loops are bounded by
+// MAX_LOCAL_CLIENTS = 1 ("cmp ebp,1" at 0x0055c422 / 0x0055c4b0 / 0x0055c5be); they are
 // patched to 4 and IsLocalClientActive(lc) reports true for lc < g_viewCount while that
 // function runs (two views by default, up to four with p_views / extra_players).
 volatile bool g_inRenderViews;
@@ -139,9 +139,9 @@ static void __cdecl HookRenderViews() {
 }
 static const uint8_t kProRenderViews[] = {0xa1, 0x14, 0x55, 0x4c, 0x03, 0x83, 0xec, 0x1c};
 
-// Per view pass inside UpdateScreenRenderLocalViews. The viewport switch (0x0041c800)
+// Per view pass inside UpdateScreenRenderLocalViews. The viewport switch (0x0041c7e0)
 // between the views clears the skin-cache "available" word (0x03942d50) that R_BeginFrame
-// (0x0041eae0) set; re-arm it for the second view exactly as R_BeginFrame does.
+// (0x0041eac0) set; re-arm it for the second view exactly as R_BeginFrame does.
 static void* oDrawActiveFrame;
 static void LogCmdBuffers(const char* where) {
     static DWORD next[5];
@@ -155,12 +155,12 @@ static void LogCmdBuffers(const char* where) {
         *(uint32_t*)engine::kSkinCacheAvailable);
 }
 // p2_scrplace=1: each pass gets the engine's per-client viewport setup for its half. The
-// engine function CG_SetupViewport(lc, viewportIndex, viewportCount, fractions) (0x00522de0)
+// engine function CG_SetupViewport(lc, viewportIndex, viewportCount, fractions) (0x00522d60)
 // stores the viewport rect in cgs (+0..+0xc, aspect +0x10, fractions +0x14..+0x20) and
 // rebuilds the ScrPlace view placement (0x011e2950, 0x7c bytes) through
-// ScrPlace_SetupViewport(place, x, y, w, h, aspect, flag) (0x0057e7d0), so refdef (from cgs),
+// ScrPlace_SetupViewport(place, x, y, w, h, aspect, flag) (0x0057e800), so refdef (from cgs),
 // the HUD and the crosshair land inside the half. CG_SetupViewport also resizes the LUI root
-// (0x00931990) on every call; called twice per frame that would overflow a buffer after ~30 s
+// (0x00931e40) on every call; called twice per frame that would overflow a buffer after ~30 s
 // (memcpy crash), so only the cgs fields and the ScrPlace call are done here. The PC build's
 // fraction table only has the single-viewport entry. After the second pass the full-screen
 // setup is restored for the UI pass that follows the view loop (UpdateScreenRenderLocalViews
@@ -185,7 +185,7 @@ static void ShadowSetupViewport(int pass) {
     cgs[2] = (int)((float)W * fr[2]);
     cgs[3] = (int)((float)H * fr[3]);
     ((float*)cgs)[4] = fr[2] * aspect / fr[3];
-    // +0x14..+0x20: the fractions as floats (the LUI draw, 0x009315c0, restores the 2D viewport from them).
+    // +0x14..+0x20: the fractions as floats (the LUI draw, 0x00931a70, restores the 2D viewport from them).
     for (int i = 0; i < 4; ++i)
         ((float*)cgs)[5 + i] = fr[i];
     engine::ScrPlace_SetupViewport((void*)engine::kScrPlaceView0, cgs[0], cgs[1], cgs[2], cgs[3], aspect, 0);
@@ -193,7 +193,7 @@ static void ShadowSetupViewport(int pass) {
     // scaleVirtualToReal.x from the engine (480 virtual rows stretched over the full height);
     // p2_scrplace_uniform=1 uses the x scale for y as well, except for the full-screen scale
     // ([3]): elements aligned to the full screen (the low-health overlay) keep covering the
-    // whole height. ScrPlace_ApplyY (0x0057eb60)
+    // whole height. ScrPlace_ApplyY (0x0057eb90)
     // anchors: [0x15]/[0x17] viewable min/max, [0x19]/[0x1b] adjustable min/max (real
     // pixels, stay spread over the full height), [0xf] viewport y + [0x11] height for
     // centred elements, [0x1d] subscreen offset for the default alignment (centred here).
@@ -205,7 +205,7 @@ static void ShadowSetupViewport(int pass) {
     }
     // The LUI HUD (points, ammo, round) is drawn from the per-controller LUI root, which is
     // laid out for its own size (full screen) and projected onto the current viewport: in a
-    // half it is squeezed. LUI_SetRootSize(controller) (0x00931990) re-lays it out to the
+    // half it is squeezed. LUI_SetRootSize(controller) (0x00931e40) re-lays it out to the
     // viewport from the cgs fractions; it costs Lua stack space per call (twice per frame it
     // would overflow after ~30 s), so it runs once when the split starts, for controller 0 with
     // the first half's size, and the root stays that size for the match (p2_lui_root=1).
@@ -387,7 +387,7 @@ static void SnapFollowHide(uint8_t* cg) {
         *flags = g_snapFollow[i].setFlags;
     }
 }
-// The prediction (CG_PredictPlayerState 0x004edb70) copies the playerState of a snapshot that
+// The prediction (CG_PredictPlayerState 0x004edb10) copies the playerState of a snapshot that
 // says "following" over the predicted one in every frame and replays player 1's commands on
 // the copy. In the pass of a shadow player that watches player 1, a held fire button of player
 // 1 then fired a shot in every frame: a muzzle flash and a shell in each, in every view. For
@@ -411,7 +411,7 @@ static void SnapFollowRestore() {
     }
 }
 // The shellshock of a player (a stun: blurred double picture, view kick, slow look, a sound
-// loop) is three fields of its playerState, and CG_DrawActiveFrame (0x005251d0, at 0x005254e1)
+// loop) is three fields of its playerState, and CG_DrawActiveFrame (0x00525150, at 0x00525461)
 // reads them in every pass from the next snapshot, which a shadow pass shares with player 1:
 // a shellshock of player 1 showed in every view, one of a shadow player in none. For the time
 // of a shadow pass both snapshots carry the fields of that pass's player.
@@ -444,8 +444,8 @@ static void SnapShockRestore() {
 // for a shadow player they would end player 1's sound loop in every frame, or start one for a
 // shellshock player 1 does not have. In a shadow pass only the part that belongs to the view
 // runs here, on the pass's own block: the look scale and the view kick, as the engine
-// computes them (0x00512a00, 0x00512b10). Left out: the sound (0x005127d0), the turn limits
-// (0x00546140) and the shellshock's vision set (0x00512c90).
+// computes them (0x00512980, 0x00512a90). Left out: the sound (0x00512750), the turn limits
+// (0x00546140) and the shellshock's vision set (0x00512c10).
 typedef void(__cdecl* CgUpdateShellshock_t)(int, const uint8_t*, int, int);
 static CgUpdateShellshock_t oCgUpdateShellshock;
 static void __cdecl HookCgUpdateShellshock(int lc, const uint8_t* entry, int start, int duration) {
@@ -458,7 +458,7 @@ static void __cdecl HookCgUpdateShellshock(int lc, const uint8_t* entry, int sta
     float* kick = (float*)(cg + engine::kCgShellshockKick);
     int elapsed = *(const int*)(cg + engine::kCgTime) - start;
     int left = duration - elapsed;
-    // cg+0x69928 and cg+0x6993c both set: the engine shows no shellshock then (0x004d1b80).
+    // cg+0x69928 and cg+0x6993c both set: the engine shows no shellshock then (0x004d1ae0).
     bool blocked = *(const int*)(cg + 0x69928) && *(const int*)(cg + 0x6993c);
     *lookScale = 1.0f;
     kick[0] = kick[1] = 0.0f;
@@ -692,7 +692,7 @@ static __declspec(naked) void HookDrawActiveFrame() {
 }
 static const uint8_t kProDrawActiveFrame[] = {0x83, 0xec, 0x08, 0x83, 0x3d, 0x18, 0x7e, 0x0e, 0x01, 0x0a};
 
-// R_GenerateSortedDrawSurfs(viewParms, scene, refdef, dualDesc) (0x004189a0): viewParms carries
+// R_GenerateSortedDrawSurfs(viewParms, scene, refdef, dualDesc) (0x00418980): viewParms carries
 // the scaled scene viewport at [0x395..0x398] (x, y, w, h) and the unscaled one at [0x399..0x39c];
 // [0x394] = "is fullscreen". Log and force them per view pass.
 typedef void(__cdecl* GenSortedSurfs_t)(int*, void*, int*, void*);
@@ -784,7 +784,7 @@ static void __cdecl HookGenSortedSurfs(int* vp, void* scene, int* refdef, void* 
 }
 static const uint8_t kProGenSortedSurfs[] = {0x55, 0x8b, 0xec, 0x83, 0xe4, 0xf0};
 
-// FX_SetNextUpdateCamera (0x005c9d60, cdecl(lc, camera params)): fills the FX system's "next
+// FX_SetNextUpdateCamera (0x005c9ac0, cdecl(lc, camera params)): fills the FX system's "next
 // update" camera (system 0x020d2864 + 0: origin, frustum planes of four floats each from
 // +0x10, plane count at +0x94, 5 or 6) from the view of the pass. The hook hands each pass's
 // camera to fx.cpp (culling against both cameras, p2_fx_cull). p2_fx_nocull=1 (diagnostic)
@@ -801,7 +801,7 @@ static void __cdecl HookFxSetCamera(int lc, void* params) {
 }
 static const uint8_t kProFxSetCamera[] = {0x8b, 0x44, 0x24, 0x04, 0x56, 0x57, 0x50};
 
-// SND_SetDuck(index, duckId, duckDef, amount) (0x0082b010): the cgame starts/updates sound
+// SND_SetDuck(index, duckId, duckDef, amount) (0x0082b580): the cgame starts/updates sound
 // ducks from the playerState every frame; with the swapped playerState the second pass
 // alternates the duck ids each frame, every change allocates a new duck and the pool runs
 // dry ("SOUND: no free sound ducks"). Sound belongs to player 1: the second pass does not
@@ -812,32 +812,32 @@ static void __cdecl HookSndSetDuck(int index, int duckId, int duckDef, float amo
     if (g_inRenderViews && g_viewPass >= 1 && ReadIniInt(L"p2_skip_duck", 1)) return;
     oSndSetDuck(index, duckId, duckDef, amount);
 }
-static const uint8_t kProSndSetDuck[] = {0xf3, 0x0f, 0x10, 0x05, 0x6c, 0x3b, 0xb2, 0x00};
+static const uint8_t kProSndSetDuck[] = {0xf3, 0x0f, 0x10, 0x05, 0x5c, 0x3b, 0xb2, 0x00};
 
 const Detour kViewHooks[] = {
-    {"SND_SetDuck (no duck changes in the second pass)", 0x0082b010, kProSndSetDuck, sizeof(kProSndSetDuck),
+    {"SND_SetDuck (no duck changes in the second pass)", 0x0082b580, kProSndSetDuck, sizeof(kProSndSetDuck),
      (void*)HookSndSetDuck, (void**)&oSndSetDuck},
-    {"R_SetRenderTargetViewport (per-view D3D viewport)", 0x0046ad90, kProSetTargetViewport,
+    {"R_SetRenderTargetViewport (per-view D3D viewport)", 0x0046ad80, kProSetTargetViewport,
      sizeof(kProSetTargetViewport), (void*)HookSetTargetViewport, &oSetTargetViewport},
-    {"R_IssueRenderCommands (view rect per command buffer)", 0x0041c800, kProIssueRenderCommands,
+    {"R_IssueRenderCommands (view rect per command buffer)", 0x0041c7e0, kProIssueRenderCommands,
      sizeof(kProIssueRenderCommands), (void*)HookIssueRenderCommands, (void**)&oIssueRenderCommands},
-    {"render thread dequeue (view rect for the backend)", 0x006dc7f0, kProDequeueRenderBuffer,
+    {"render thread dequeue (view rect for the backend)", 0x006dc340, kProDequeueRenderBuffer,
      sizeof(kProDequeueRenderBuffer), (void*)HookDequeueRenderBuffer, (void**)&oDequeueRenderBuffer},
-    {"backend single-view backdrop (skipped for the first pass's buffer)", 0x00423fc0, kProSingleViewBackdrop,
+    {"backend single-view backdrop (skipped for the first pass's buffer)", 0x00423fa0, kProSingleViewBackdrop,
      sizeof(kProSingleViewBackdrop), (void*)HookSingleViewBackdrop, (void**)&oSingleViewBackdrop},
-    {"FX_SetNextUpdateCamera (no frustum culling of effects while the split runs)", 0x005c9d60, kProFxSetCamera,
+    {"FX_SetNextUpdateCamera (no frustum culling of effects while the split runs)", 0x005c9ac0, kProFxSetCamera,
      sizeof(kProFxSetCamera), (void*)HookFxSetCamera, (void**)&oFxSetCamera},
-    {"RB_ResolveViews (half scissor ends before the frame's full-screen 2D)", 0x00425940, kProResolveViews,
+    {"RB_ResolveViews (half scissor ends before the frame's full-screen 2D)", 0x00425920, kProResolveViews,
      sizeof(kProResolveViews), (void*)HookResolveViews, (void**)&oResolveViews},
-    {"RB_Draw3D (model lighting patches written before the buffer is drawn)", 0x0043c630, kProRbDraw3D,
+    {"RB_Draw3D (model lighting patches written before the buffer is drawn)", 0x0043c610, kProRbDraw3D,
      sizeof(kProRbDraw3D), (void*)HookRbDraw3D, (void**)&oRbDraw3D},
-    {"R_GenerateSortedDrawSurfs (scene viewport per view)", 0x004189a0, kProGenSortedSurfs, sizeof(kProGenSortedSurfs),
+    {"R_GenerateSortedDrawSurfs (scene viewport per view)", 0x00418980, kProGenSortedSurfs, sizeof(kProGenSortedSurfs),
      (void*)HookGenSortedSurfs, (void**)&oGenSortedSurfs},
-    {"IsLocalClientActive (lc 1 while rendering views)", 0x00966210, kProIsLocalClientActive,
+    {"IsLocalClientActive (lc 1 while rendering views)", 0x00966740, kProIsLocalClientActive,
      sizeof(kProIsLocalClientActive), (void*)HookIsLocalClientActive, (void**)&oIsLocalClientActive},
-    {"UpdateScreenRenderLocalViews (scope flag)", 0x0055c100, kProRenderViews, sizeof(kProRenderViews),
+    {"UpdateScreenRenderLocalViews (scope flag)", 0x0055c130, kProRenderViews, sizeof(kProRenderViews),
      (void*)HookRenderViews, (void**)&oRenderViews},
-    {"DrawActiveFrameLocalClient0 (view pass counter)", 0x0055af10, kProDrawActiveFrame, sizeof(kProDrawActiveFrame),
+    {"DrawActiveFrameLocalClient0 (view pass counter)", 0x0055af40, kProDrawActiveFrame, sizeof(kProDrawActiveFrame),
      (void*)HookDrawActiveFrame, &oDrawActiveFrame},
     {"CG_UpdateShellshock (a shadow pass keeps player 1's sound and turn limits)", engine::kCG_UpdateShellshock,
      kProCgUpdateShellshock, sizeof(kProCgUpdateShellshock), (void*)HookCgUpdateShellshock,
@@ -866,55 +866,55 @@ const BytePatch kViewLoopPatches[] = {
     {"render views loop bound 1 -> 4 (a)",
      L"p2_view_hook",
      nullptr,
-     0x0055c3f2,
+     0x0055c422,
      {0x83, 0xfd, 0x01},
      {0x83, 0xfd, 0x04},
      3},
     {"render views loop bound 1 -> 4 (b)",
      L"p2_view_hook",
      nullptr,
-     0x0055c480,
+     0x0055c4b0,
      {0x83, 0xfd, 0x01},
      {0x83, 0xfd, 0x04},
      3},
     {"render views loop bound 1 -> 4 (c)",
      L"p2_view_hook",
      nullptr,
-     0x0055c58e,
+     0x0055c5be,
      {0x83, 0xfd, 0x01},
      {0x83, 0xfd, 0x04},
      3},
     // DrawActiveFrameLocalClient0 takes lc in EAX and derives cl from it (NULL for lc 1):
     // "mov eax, ebp" -> "xor eax, eax", so the second view also runs as client 0.
-    {"second view draws as local client 0", L"p2_view_hook", nullptr, 0x0055c434, {0x8b, 0xc5}, {0x33, 0xc0}, 2},
+    {"second view draws as local client 0", L"p2_view_hook", nullptr, 0x0055c464, {0x8b, 0xc5}, {0x33, 0xc0}, 2},
     // After the loop the UI calls take the last loop index (EBX) as the local client; keep it 0,
     // otherwise they draw the load screen for a "client 1" over the whole frame.
-    {"post-loop UI client index stays 0", L"p2_view_hook", nullptr, 0x0055c436, {0x8b, 0xdd}, {0x33, 0xdb}, 2},
-    // R_InitCommandBuffers (0x0041c070) allocates two buffers of 0x60000 (soft limit 0x48000);
+    {"post-loop UI client index stays 0", L"p2_view_hook", nullptr, 0x0055c466, {0x8b, 0xdd}, {0x33, 0xdb}, 2},
+    // R_InitCommandBuffers (0x0041c050) allocates two buffers of 0x60000 (soft limit 0x48000);
     // two views per frame need twice that.
     {"command buffer alloc 0x60000 -> 0xc0000",
      L"p2_view_hook",
      nullptr,
-     0x0041c080,
+     0x0041c060,
      {0x68, 0x00, 0x00, 0x06, 0x00},
      {0x68, 0x00, 0x00, 0x0c, 0x00},
      5},
     {"command buffer size 0x60000 -> 0xc0000",
      L"p2_view_hook",
      nullptr,
-     0x0041c08b,
+     0x0041c06b,
      {0x00, 0x00, 0x06, 0x00},
      {0x00, 0x00, 0x0c, 0x00},
      4},
     {"command buffer soft limit 0x48000 -> 0x90000",
      L"p2_view_hook",
      nullptr,
-     0x0041c095,
+     0x0041c075,
      {0x00, 0x80, 0x04, 0x00},
      {0x00, 0x00, 0x09, 0x00},
      4},
     // p2_keep_light_handle=1: the scene entity jobs (r_sceneents: 0x00409780 DObjs, 0x00409910
-    // models) take each entity's lighting from the entity light cache (0x00457970; the handle is
+    // models) take each entity's lighting from the entity light cache (0x00457960; the handle is
     // a ushort at the start of the pose, reused while the position matches). For an entity the
     // pass's camera does not see they reset the handle to 0 ("mov word [reg], 0"). With two
     // passes per frame, whatever one player does not look at loses its handle every frame and

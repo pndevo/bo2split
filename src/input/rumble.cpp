@@ -7,9 +7,9 @@
 //
 // The cgame keeps the rumbles that play right now in a list per local client (32 entries of
 // 0x1c bytes at engine::kRumbleState + 0x4ec0, then the listener's position). Its update
-// (0x004ef2a0, once per CG_DrawActiveFrame, so once per view pass) adds the entries up for the
+// (0x004ef220, once per CG_DrawActiveFrame, so once per view pass) adds the entries up for the
 // player of the pass and hands the two motor strengths (0 to 1) to the pad of the local
-// client: 0x0077c640 (low frequency motor) and 0x0077c660 (high frequency motor) store them in
+// client: 0x0077c610 (low frequency motor) and 0x0077c630 (high frequency motor) store them in
 // the pad state, and the pad code sends them to XInput once per frame.
 //
 // All passes run as local client 0. Without this file they share one list, and every pass
@@ -18,7 +18,7 @@
 // player instead of reaching player 1's pad. ShadowRumbleFrame sends them to the player's own
 // pad, unless the player turned vibration off in its controller options.
 //
-// Starting a rumble (0x004ef5f0) and the update both give up unless the player of the snapshot
+// Starting a rumble (0x004ef570) and the update both give up unless the player of the snapshot
 // (snapshot + 0x1b0) is the client of the cgame block (cg + 0): a spectator feels nothing, and
 // the update then empties the list and stops the motors. A shadow pass runs on player 1's
 // snapshot with its own client number in the block, so for both calls the snapshot carries
@@ -184,7 +184,7 @@ static void __cdecl HookCgUpdateRumble(int lc) {
 // (0x00534210) when the shot is the view's own player's. The fire events of the shadow
 // players run in player 1's cgame, where they are other characters, so nothing starts. This
 // runs in the shadow player's own pass for a shot the fire sound hook counted and starts the
-// rumble of the weapon in hand the way the game does for player 1 (0x004ef8a0: on the client).
+// rumble of the weapon in hand the way the game does for player 1 (0x004ef820: on the client).
 void ShadowRumbleShot(const uint8_t* cg) {
     if (!RumbleOn() || !cg) return;
     int weapon = (int)engine::BG_GetWeapon(cg + engine::kCgPredictedPs);
@@ -241,12 +241,12 @@ static const uint8_t kProGpadSetRumble[] = {0x8b, 0x44, 0x24, 0x04, 0xf3, 0x0f, 
 static const uint8_t kProCgPlayRumble[] = {0x55, 0x8b, 0xec, 0x83, 0xe4, 0xc0};
 static const uint8_t kProCgUpdateRumble[] = {0x8b, 0x0d, 0x5c, 0xf7, 0x05, 0x01};
 const Detour kRumbleHooks[4] = {
-    {"cgame rumble start (a shadow player's rumbles start in its own pass)", 0x004ef5f0, kProCgPlayRumble,
+    {"cgame rumble start (a shadow player's rumbles start in its own pass)", 0x004ef570, kProCgPlayRumble,
      sizeof(kProCgPlayRumble), (void*)HookCgPlayRumble, (void**)&oCgPlayRumble},
-    {"cgame rumble update (a shadow player's rumbles are added up in its own pass)", 0x004ef2a0, kProCgUpdateRumble,
+    {"cgame rumble update (a shadow player's rumbles are added up in its own pass)", 0x004ef220, kProCgUpdateRumble,
      sizeof(kProCgUpdateRumble), (void*)HookCgUpdateRumble, (void**)&oCgUpdateRumble},
-    {"GPad_SetLowRumble (a shadow player's vibration goes to its own pad)", 0x0077c640, kProGpadSetRumble,
+    {"GPad_SetLowRumble (a shadow player's vibration goes to its own pad)", 0x0077c610, kProGpadSetRumble,
      sizeof(kProGpadSetRumble), (void*)HookGpadSetLowRumble, (void**)&oGpadSetLowRumble},
-    {"GPad_SetHighRumble (a shadow player's vibration goes to its own pad)", 0x0077c660, kProGpadSetRumble,
+    {"GPad_SetHighRumble (a shadow player's vibration goes to its own pad)", 0x0077c630, kProGpadSetRumble,
      sizeof(kProGpadSetRumble), (void*)HookGpadSetHighRumble, (void**)&oGpadSetHighRumble},
 };

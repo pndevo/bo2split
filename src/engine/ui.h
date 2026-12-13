@@ -7,31 +7,31 @@
 
 namespace engine {
 constexpr uintptr_t kCG_DrawTextAligned =
-    0x004b8020; // int (lc, scrPlace, x, y, xScale, yScale, text, colour, style, font): text aligned by style
+    0x004b7ff0; // int (lc, scrPlace, x, y, xScale, yScale, text, colour, style, font): text aligned by style
 constexpr uintptr_t kScrPlace_SetupViewport =
-    0x0057e7d0; // void (place, x, y, w, h, aspect, flag): sets up a screen placement
-constexpr uintptr_t kUI_SetActiveMenu = 0x0070d370; // int (int lc, int menuId)
-constexpr uintptr_t kLUI_EndEvent = 0x0092a600;     // void (L): sends the event
+    0x0057e800; // void (place, x, y, w, h, aspect, flag): sets up a screen placement
+constexpr uintptr_t kUI_SetActiveMenu = 0x0070d390; // int (int lc, int menuId)
+constexpr uintptr_t kLUI_EndEvent = 0x0092aac0;     // void (L): sends the event
 constexpr uintptr_t kLUI_SetTableBool =
-    0x0092ce00; // void (const char* key, int value, L): a bool field of the event table
+    0x0092d2c0; // void (const char* key, int value, L): a bool field of the event table
 constexpr uintptr_t kLUI_SetTableNumber =
-    0x0092ce40; // void (const char* key, int value, L): a number field of the event table
+    0x0092d300; // void (const char* key, int value, L): a number field of the event table
 constexpr uintptr_t kLUI_SetTableString =
-    0x0092cec0; // void (const char* key, const char* value, L): a string field of the event table
+    0x0092d380; // void (const char* key, const char* value, L): a string field of the event table
 constexpr uintptr_t kLUI_BeginEvent =
-    0x00930360; // char (root name, const char* name, L): starts an event, nonzero when it was created
-constexpr uintptr_t kLuiRootAddMenu = 0x00930c60; // void (root name, menu name, controller, L): adds a menu to a root
-constexpr uintptr_t kLUI_DrawRoot = 0x00931380;   // void (int lc, rootStruct): draws one root
+    0x00930820; // char (root name, const char* name, L): starts an event, nonzero when it was created
+constexpr uintptr_t kLuiRootAddMenu = 0x00931120; // void (root name, menu name, controller, L): adds a menu to a root
+constexpr uintptr_t kLUI_DrawRoot = 0x00931830;   // void (int lc, rootStruct): draws one root
 constexpr uintptr_t kLUI_GetRootNameForController =
-    0x009317a0;                                         // int (int controller): the root of the menus of a controller
-constexpr uintptr_t kLUI_ResizeRootStruct = 0x00931800; // void (rootStruct, x, y, w, h)
+    0x00931c50;                                         // int (int controller): the root of the menus of a controller
+constexpr uintptr_t kLUI_ResizeRootStruct = 0x00931cb0; // void (rootStruct, x, y, w, h)
 constexpr uintptr_t kLUI_SetRootSize =
-    0x00931990; // void (int controller): lays the root out to the viewport of the cgs fractions
-constexpr uintptr_t kSys_EnterCriticalSection = 0x00761070; // void (int index): waits for the section
-constexpr uintptr_t kSys_LeaveCriticalSection = 0x007610b0; // void (int index)
+    0x00931e40; // void (int controller): lays the root out to the viewport of the cgs fractions
+constexpr uintptr_t kSys_EnterCriticalSection = 0x00760e30; // void (int index): waits for the section
+constexpr uintptr_t kSys_LeaveCriticalSection = 0x00760e70; // void (int index)
 // The critical section of the LUI Lua state. The engine holds it around every use of the state;
-// a job on a worker thread (0x00934c80) takes it with a try and then runs a step of Lua's
-// garbage collector (0x009167f0(L, 5, 0)).
+// a job on a worker thread (0x00935130) takes it with a try and then runs a step of Lua's
+// garbage collector (0x00916cb0(L, 5, 0)).
 constexpr int kCritSectLui = 0x28;
 constexpr uintptr_t kVidWidth = 0x010f0d14;       // screen width
 constexpr uintptr_t kVidHeight = 0x010f0d18;      // screen height
@@ -67,8 +67,8 @@ __forceinline int UI_SetActiveMenu(int lc, int menuId) {
 }
 // Holds the critical section of the LUI Lua state for a scope. Needed around the engine
 // functions that use the state without taking the section themselves: the root init
-// 0x00931090, LuiRootAddMenu, LUI_ResizeRootStruct and the raw table access (0x004f1820,
-// 0x008fc8d0, 0x0059e2d0). The engine's root creation 0x00935060 holds it the same way. The
+// 0x00931540, LuiRootAddMenu, LUI_ResizeRootStruct and the raw table access (0x004f17a0,
+// 0x008fcd70, 0x0059e1a0). The engine's root creation 0x00935510 holds it the same way. The
 // section may be entered again by the thread that holds it, so LUI_BeginEvent inside is fine.
 struct LuiLock {
     LuiLock() { ((void(__cdecl*)(int))kSys_EnterCriticalSection)(kCritSectLui); }

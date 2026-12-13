@@ -30,13 +30,13 @@ bool g_cgSwapped;
 static bool g_vmSwapped;
 bool g_cgResetPending = true; // (re)build player 2's block from player 1's at the next swap (new match)
 // The viewmodel DObj is one per local client: CG_SetupViewModel (0x005379c0) frees the old
-// one through Com_ClientDObjSafeFree(0x700, lc) (0x006caa50) and creates the new one with
-// Com_ClientDObjCreate (0x006ca920); both go through the handle map at 0x0254d0d0 (one short
+// one through Com_ClientDObjSafeFree(0x700, lc) (0x006ca850) and creates the new one with
+// Com_ClientDObjCreate (0x006ca720); both go through the handle map at 0x0254d0d0 (one short
 // per handle, 0x701 per local client, handle 0x700 = viewmodel), which yields the DObj index
 // (0x7c bytes each at 0x0250f0c8). cg_viewModelArray[0][0] holds the DObj pointer, [0x25] the
 // XAnimTree, [0x26] the weapon's anim set, cg+0x696c4 the weapon the viewmodel was built for.
 // With all passes on one DObj, a weapon switch in one pass would free the DObj the other pass
-// still uses (crash in 0x0078c250 on the next anim call). Player 2's block therefore starts
+// still uses (crash in 0x0078c230 on the next anim call). Player 2's block therefore starts
 // with no viewmodel (pointer, tree, anim set and weapon zeroed: CG_UpdateViewModel 0x0053c600
 // then runs CG_SetupViewModel in pass 1 and creates a DObj and tree of its own), and the map
 // entry of handle 0x700 is swapped with the block (p2_cg_swap_dobj=1).
@@ -71,10 +71,10 @@ void ShadowCgSwapIn(uint8_t* cg, int slot) {
         g_curSlotDobj = 0;
         // The predicted player entity of the block (cg+0x4aab4) holds the handles of its two
         // physics bodies at +0x10 (standing) and +0x18 (down). The handles count their users
-        // (0x007ba170 finds the body of an entity number and adds a user, 0x007baf00 drops
+        // (0x007ba150 finds the body of an entity number and adds a user, 0x007baee0 drops
         // one). The copy would hold player 1's handles without being counted: when one of the
         // two players dies, its pass drops the body, and the other pass writes through the
-        // destroyed handle (access violation at 0x009bc01c, write to 0x170). The block starts
+        // destroyed handle (access violation at 0x009bc56c, write to 0x170). The block starts
         // without handles and gets counted ones of its own in its first pass.
         if (ReadIniInt(L"p_block_handles", 1)) {
             *(uint32_t*)(g_curSlotCg + engine::kCgPredictedEnt + 0x10) = 0;
@@ -187,9 +187,9 @@ void ShadowCgSwapOut(uint8_t* cg) {
 }
 
 // p2_vm_own_hands=1: the viewmodel hands of player 2. CG_UpdateViewModel (0x0053c600) takes the
-// viewmodel xmodel from CG_GetViewModelXModel (0x005300d0, cdecl(cg)): snapshot ps viewmodel
+// viewmodel xmodel from CG_GetViewModelXModel (0x00530050, cdecl(cg)): snapshot ps viewmodel
 // index *(cg+0x24)+0x204 (nextSnap, ps at snap+0x10, so ps+0x1f4), configstring idx+0x436
-// (CL_GetConfigString 0x00545860), R_RegisterModel (0x0040ffe0). cg+0x24 is player 1's
+// (CL_GetConfigString 0x00545860), R_RegisterModel (0x006e7470). cg+0x24 is player 1's
 // snapshot in both passes (copied with the header on swap-in), so player 2 would get player 1's
 // character hands. In the swapped pass the index of player 2's snapshot ps (g_p2.cl+0x70)
 // is written into that field around the call and restored after it (the field lives in the
@@ -216,6 +216,6 @@ static int __cdecl HookCgGetViewModelXModel(uint8_t* cg) {
 }
 static const uint8_t kProCgGetViewModelXModel[] = {0x8b, 0x4c, 0x24, 0x04, 0x8b, 0x51, 0x24};
 const Detour kCgSwapHooks[] = {
-    {"CG_GetViewModelXModel (player 2's hands in the second pass)", 0x005300d0, kProCgGetViewModelXModel,
+    {"CG_GetViewModelXModel (player 2's hands in the second pass)", 0x00530050, kProCgGetViewModelXModel,
      sizeof(kProCgGetViewModelXModel), (void*)HookCgGetViewModelXModel, (void**)&oCgGetViewModelXModel},
 };

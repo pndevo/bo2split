@@ -1,10 +1,10 @@
 // Effects (FX) in the split: the engine culls effect elements against one camera, the split
 // has two.
 //
-// The FX system of local client 0 (pointer 0x020d2864, FX_GetSystem 0x005c3120) holds cameras
+// The FX system of local client 0 (pointer 0x020d2864, FX_GetSystem 0x005c2ed0) holds cameras
 // of 0xa0 bytes each: origin at +0, valid flag at +0xc, frustum planes of four floats from
 // +0x10, axis at +0x70, plane count at +0x94 (5 or 6). System +0 is the "next update" camera,
-// written by FX_SetNextUpdateCamera 0x005c9d60 at the end of every view pass; the update takes
+// written by FX_SetNextUpdateCamera 0x005c9ac0 at the end of every view pass; the update takes
 // it over into +0xa0, and the spawn culling tests against +0xa0 (and +0x1e0 when that one is
 // valid). Both view passes run as local client 0 on the same system, so an element spawns
 // only when the camera of one pass has it in range and in the frustum: the chalk outline of
@@ -13,19 +13,19 @@
 //
 // p2_fx_cull=1: the camera of each pass is kept (ShadowFxCaptureCamera), and an element or a
 // sphere counts as culled only when both cameras cull it.
-//   0x005c3bf0 (system, elemDef on the stack, origin in EAX; returns a mask, bit 0 = not
+//   0x005c39a0 (system, elemDef on the stack, origin in EAX; returns a mask, bit 0 = not
 //     culled for the camera +0xa0): spawn culling of one element. Tests the spawn range
 //     (elemDef +0xc base, +0x10 amplitude; skipped when the amplitude is 0) and, with
-//     elemDef flag 4 and 0x005c7ad0() == 0, the sphere (radius elemDef +0x24).
-//   FX_CullSphere 0x005cd6d0 (camera, plane count, origin, radius): the frustum test of the
+//     elemDef flag 4 and 0x005c7830() == 0, the sphere (radius elemDef +0x24).
+//   FX_CullSphere 0x005cd430 (camera, plane count, origin, radius): the frustum test of the
 //     other callers (effect bounds, draw).
-//   0x005c9710 (system, mins, maxs, effect flags; returns a mask, bit 0 = culled by the camera
+//   0x005c9470 (system, mins, maxs, effect flags; returns a mask, bit 0 = culled by the camera
 //     +0xa0, bit 1 = culled by the camera +0x1e0 or that camera is not valid): the bounding box
-//     of a whole effect against the frustum, through 0x005cd740 (camera, plane count, mins,
-//     maxs). The effect spawn (0x005c4890) and the effect update (0x005cc430) call it; with
+//     of a whole effect against the frustum, through 0x005cd4a0 (camera, plane count, mins,
+//     maxs). The effect spawn (0x005c4640) and the effect update (0x005cc190) call it; with
 //     mask 3 an effect is not spawned, spawned asleep (effect +0xfa bit 4) or stopped.
 //
-// p2_fx_cells=1: 0x005b4bd0 (system, mins, maxs) asks the renderer whether the box lies in a
+// p2_fx_cells=1: 0x005b4870 (system, mins, maxs) asks the renderer whether the box lies in a
 // cell the last scene of the local client saw (0x0040be80). The last scene is the other
 // player's, so an effect near player 2 would sleep while player 1 is in another part of the
 // map (effect definition flag 0x400, e.g. the chalk outline). The split answers "visible".
@@ -38,7 +38,7 @@
 static const int kFxCameraSize = 0xa0;
 // Two buffers per pass: the capture writes the idle one and then flips the index, so a worker
 // thread in the effect update never reads a half written camera.
-// 16-byte aligned: 0x005cd740 reads the planes with movaps, which faults on an unaligned
+// 16-byte aligned: 0x005cd4a0 reads the planes with movaps, which faults on an unaligned
 // address (for example when the linker places this array at an address ending in 8).
 // One camera per view pass (up to four views).
 __declspec(align(16)) static uint8_t g_fxCam[4][2][kFxCameraSize];
@@ -94,7 +94,7 @@ static char __cdecl HookFxCullSphere(const uint8_t* camera, int planeCount, cons
 }
 static const uint8_t kProFxCullSphere[] = {0x8b, 0x54, 0x24, 0x08, 0x33, 0xc9};
 
-// The engine's test of one element against one camera (the inlined half of 0x005c3bf0).
+// The engine's test of one element against one camera (the inlined half of 0x005c39a0).
 static bool FxElemCulled(const uint8_t* camera, const uint8_t* elemDef, const float* origin) {
     float base = *(const float*)(elemDef + 0xc), amplitude = *(const float*)(elemDef + 0x10);
     if (amplitude != 0.0f) {
@@ -103,7 +103,7 @@ static bool FxElemCulled(const uint8_t* camera, const uint8_t* elemDef, const fl
         float distSq = dx * dx + dy * dy + dz * dz;
         if (base * base > distSq || distSq > (base + amplitude) * (base + amplitude)) return true;
     }
-    if ((elemDef[0] & 4) && !((char(__cdecl*)())0x005c7ad0)())
+    if ((elemDef[0] & 4) && !((char(__cdecl*)())0x005c7830)())
         return oFxCullSphere(camera, *(const int*)(camera + 0x94), origin, *(const float*)(elemDef + 0x24)) != 0;
     return false;
 }
@@ -155,7 +155,7 @@ static int __cdecl FxSpawnCullFix(const uint8_t* sys, const uint8_t* elemDef, co
 }
 
 static void* oFxCullElemForSpawn;
-// 0x005c3bf0: origin in EAX, (system, elemDef) on the stack, result in AL. The function keeps
+// 0x005c39a0: origin in EAX, (system, elemDef) on the stack, result in AL. The function keeps
 // ECX (push / pop), so the hook keeps ECX and EDX and the upper xmm registers too.
 __declspec(naked) static void HookFxCullElemForSpawn() {
     __asm {
@@ -204,7 +204,7 @@ void ShadowFxLog(int pass) {
 
 // The muzzle flash of the first-person weapon. The game plays it when it adds the view weapon
 // (0x005390c0): the fire event sets bits on the player's entity (+0x378), and for the view
-// weapon 0x005304a0(lc, 0x700 + lc, weapon, 1, tag_flash) starts the weapon's view flash
+// weapon 0x00530420(lc, 0x700 + lc, weapon, 1, tag_flash) starts the weapon's view flash
 // effect, bound to the tag of the first-person weapon's DObj. The fire events of the shadow
 // players run in player 1's cgame, where they are other characters: no view flash, only the
 // flash of the world model, which sits beside the first-person weapon in the player's own view.
@@ -256,15 +256,15 @@ static void __cdecl HookPlayWeaponFlash(int lc, int handle, int weapon, int view
 }
 static const uint8_t kProPlayWeaponFlash[] = {0x8b, 0x44, 0x24, 0x0c, 0x83, 0xec, 0x24};
 
-// The view flash of a shadow player, started in its own pass. It is what 0x005304a0 does for a
-// view weapon: 0x004c2250(lc, effect, DObj handle, tag name, weapon def + 0x7c, axis) plays the
-// weapon's view flash effect (0x008e9100) on the tag of the first-person weapon and returns the
+// The view flash of a shadow player, started in its own pass. It is what 0x00530420 does for a
+// view weapon: 0x004c21f0(lc, effect, DObj handle, tag name, weapon def + 0x7c, axis) plays the
+// weapon's view flash effect (0x008e95d0) on the tag of the first-person weapon and returns the
 // effect's handle.
 //
 // An effect that has an element moving with it (element flags & 0x1c0 == 0x80, or a trail) is
-// bound to the bone (0x005c52e0): its bolt word (effect +0xb4) holds the kind of the binding
+// bound to the bone (0x005c5090): its bolt word (effect +0xb4) holds the kind of the binding
 // in bits 8 and 9 (1 = a DObj), the DObj handle in bits 10 to 20 and the bone in bits 22 to
-// 30, and every update of the effect (0x005c9290) reads the bone's place again. That update
+// 30, and every update of the effect (0x005c8ff0) reads the bone's place again. That update
 // finds player 1's first-person weapon behind the handle. Most view flashes only run child
 // effects, which are born at the muzzle of the player that fired and stay there. The one of the
 // upgraded FN FAL (fx_zmb_rifle1_flash_base) draws its fourteen elements itself and keeps them
@@ -275,13 +275,13 @@ static const uint8_t kProPlayWeaponFlash[] = {0x8b, 0x44, 0x24, 0x0c, 0x83, 0xec
 // its start, with the value the engine writes when a bone is gone (kind 0, no handle, no
 // bone): it keeps the place and the axis it was born with, the muzzle of the player that fired.
 // Without a bone but still bound, the engine would take the weapon origin of player 1's cgame
-// block (0x004d56d0).
+// block (0x004d5630).
 //
 // The effect is born without the binding, not taken off it afterwards: its runner elements
-// queue the spawn of their child effects (0x005c6070 works the queue off, on another thread)
+// queue the spawn of their child effects (0x005c5e20 works the queue off, on another thread)
 // with the DObj handle and the bone of the parent, and a child queued before the parent lost
 // its binding was bound to the first-person weapon again. The sparks of the Saiga-12 are such
-// children: they flew in front of the weapon of other views. So the effect spawn (0x005c4890)
+// children: they flew in front of the weapon of other views. So the effect spawn (0x005c4640)
 // gets "no DObj, no bone" (0x7ff, 0x1ff, which yields kFxBoltNone) for the effect this thread
 // starts here, and for a child that asks for the first-person weapon while its owner has no
 // binding.
@@ -366,14 +366,14 @@ const Detour kFxHooks[] = {
      kProEjectBrass, sizeof(kProEjectBrass), (void*)HookEjectBrass, (void**)&oEjectBrass},
     {"view flash of a weapon (remembers the pass that started it)", engine::kCG_PlayWeaponFlash, kProPlayWeaponFlash,
      sizeof(kProPlayWeaponFlash), (void*)HookPlayWeaponFlash, (void**)&oPlayWeaponFlash},
-    {"FX effect spawn (a view flash and its child effects without the binding to the first-person weapon)", 0x005c4890,
+    {"FX effect spawn (a view flash and its child effects without the binding to the first-person weapon)", 0x005c4640,
      kProFxSpawnEffect, sizeof(kProFxSpawnEffect), (void*)HookFxSpawnEffect, (void**)&oFxSpawnEffect},
-    {"FX_CullSphere (culled only when both players' cameras cull)", 0x005cd6d0, kProFxCullSphere,
+    {"FX_CullSphere (culled only when both players' cameras cull)", 0x005cd430, kProFxCullSphere,
      sizeof(kProFxCullSphere), (void*)HookFxCullSphere, (void**)&oFxCullSphere},
-    {"FX spawn culling of an element (same, with the spawn range)", 0x005c3bf0, kProFxCullElemForSpawn,
+    {"FX spawn culling of an element (same, with the spawn range)", 0x005c39a0, kProFxCullElemForSpawn,
      sizeof(kProFxCullElemForSpawn), (void*)HookFxCullElemForSpawn, (void**)&oFxCullElemForSpawn},
-    {"FX box culling of an effect (culled only when both players' cameras cull)", 0x005c9710, kProFxCullEffectBox,
+    {"FX box culling of an effect (culled only when both players' cameras cull)", 0x005c9470, kProFxCullEffectBox,
      sizeof(kProFxCullEffectBox), (void*)HookFxCullEffectBox, (void**)&oFxCullEffectBox},
-    {"FX cell visibility of an effect box (always visible while the split runs)", 0x005b4bd0, kProFxBoxInVisibleCell,
+    {"FX cell visibility of an effect box (always visible while the split runs)", 0x005b4870, kProFxBoxInVisibleCell,
      sizeof(kProFxBoxInVisibleCell), (void*)HookFxBoxInVisibleCell, (void**)&oFxBoxInVisibleCell},
 };

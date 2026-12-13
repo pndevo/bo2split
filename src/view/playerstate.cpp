@@ -255,7 +255,7 @@ void ShadowSwapPs(uint8_t* cg) {
         int own = p1 ? *(const int*)p1 : *(const int*)(g_savedPs + engine::kPsClientNum);
         // A dead shadow player that watches somebody keeps the watched player's number from its
         // own playerState: the spectator bar's name (the Lua function GetSpectatingClientInfo,
-        // 0x0093fbb0) is read from the predicted playerState's clientNum (cg+0x48248).
+        // 0x00940070) is read from the predicted playerState's clientNum (cg+0x48248).
         const uint8_t* fps = ShadowFramePs(cg);
         if (ReadIniInt(L"p_spectate_view", 1) && (*(const int*)(fps + engine::kPsOtherFlags) & engine::kPofFollow))
             own = *(const int*)(fps + engine::kPsClientNum);
@@ -277,14 +277,14 @@ void ShadowRestoreSnapPs() {
     memcpy(g_snapPsAt, g_snapPsSaved, engine::kPlayerStateSize);
     g_snapPsAt = nullptr;
 }
-// p_snap_ps=1: while the 2D part of a shadow pass is drawn (0x004b23f0, lc in EAX: the HUD
+// p_snap_ps=1: while the 2D part of a shadow pass is drawn (0x004b23c0, lc in EAX: the HUD
 // menus are opened, closed and painted, the damage direction indicators are drawn), the
 // playerState inside the cgame's snapshot (cg->snap + 0x10) is the pass's player's. The
 // menus read health and state from the snapshot, not from the predicted playerState; with
 // player 1's snapshot the low-health overlay of every view would follow player 1 and a hurt
 // shadow player would get none. The snapshot gets its own playerState back right after the
 // call: with the swapped playerState in place for the whole pass the game ends in an access
-// violation (0x009bc01c, write to 0x170) when player 1 goes down.
+// violation (0x009bc56c, write to 0x170) when player 1 goes down.
 static void __cdecl Draw2DBegin() {
     if (!g_inRenderViews || g_viewPass < 1 || !g_psSwapped || !ReadIniInt(L"p_snap_ps", 1)) return;
     uint8_t* cg = *(uint8_t**)engine::kCg;
@@ -312,7 +312,7 @@ static __declspec(naked) void HookDraw2D() {
     }
 }
 static const uint8_t kProDraw2D[] = {0x83, 0xec, 0x08, 0x56, 0x8b, 0x35, 0x5c, 0xf7, 0x05, 0x01};
-// CG_DrawActiveFrame -> 0x00523080 (view origin from the snapshot / predicted playerState,
+// CG_DrawActiveFrame -> 0x00523000 (view origin from the snapshot / predicted playerState,
 // runs after the snapshot processing and the prediction): in the second pass the swap is
 // re-applied here when the predicted playerState no longer holds player 2's origin.
 typedef void(__cdecl* CgViewOrigin_t)(int);
@@ -337,7 +337,7 @@ static void __cdecl HookCgViewOrigin(int lc) {
             }
             ShadowSwapPs(cg);
         }
-        // The prediction (0x00527900, before this call) runs PM_UpdateViewAngles with player
+        // The prediction (0x00527880, before this call) runs PM_UpdateViewAngles with player
         // 1's usercmd on the swapped playerState in some frames: viewangles then become player 1's
         // command angles + player 2's delta_angles and the second view would alternate between the
         // two facings every other frame. Write the pad facing right before the view calc.
@@ -353,8 +353,8 @@ static void __cdecl HookCgViewOrigin(int lc) {
 static const uint8_t kProCgViewOrigin[] = {0x56, 0x8b, 0x35, 0x5c, 0xf7, 0x05, 0x01};
 
 const Detour kViewPsHooks[] = {
-    {"CG view origin (re-apply the playerState swap after prediction)", 0x00523080, kProCgViewOrigin,
+    {"CG view origin (re-apply the playerState swap after prediction)", 0x00523000, kProCgViewOrigin,
      sizeof(kProCgViewOrigin), (void*)HookCgViewOrigin, (void**)&oCgViewOrigin},
-    {"2D draw of a view (the pass's playerState in the snapshot)", 0x004b23f0, kProDraw2D, sizeof(kProDraw2D),
+    {"2D draw of a view (the pass's playerState in the snapshot)", 0x004b23c0, kProDraw2D, sizeof(kProDraw2D),
      (void*)HookDraw2D, &oDraw2D},
 };

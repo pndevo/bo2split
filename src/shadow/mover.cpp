@@ -4,13 +4,13 @@
 
 // A shadow player standing on a mover (the TranZit bus) is carried with it.
 //
-// The Pmove wrapper 0x008c7e60 carries a player on its ground entity (playerState +0xa8) before
-// it moves the player: 0x00965780(isServer, localClient, ground entity, from time, to time,
+// The Pmove wrapper 0x008c8300 carries a player on its ground entity (playerState +0xa8) before
+// it moves the player: 0x00965cb0(isServer, localClient, ground entity, from time, to time,
 // origin, angles) takes the mover's pose at the from time (the playerState's command time) and
 // at the to time (the usercmd's server time) and moves origin and angles by the difference. On
-// the server the poses come from a ring of 32 samples per mover (found by 0x009650b0, index of
+// the server the poses come from a ring of 32 samples per mover (found by 0x009655e0, index of
 // the newest sample at ring +0x380, 0x1c bytes per sample with its time at +0x18), read by
-// 0x00964bd0: a time between two samples is interpolated, a time at or after the newest sample
+// 0x00965100: a time between two samples is interpolated, a time at or after the newest sample
 // gives the newest pose.
 //
 // Player 1's command times lie behind the newest sample. A shadow player's do not: its usercmds
@@ -29,8 +29,8 @@ namespace {
 typedef void(__cdecl* MoverCarry_t)(char isServer, int localClient, int groundEnt, int fromTime, int toTime,
                                     float* origin, float* angles);
 MoverCarry_t oMoverCarry;
-constexpr uintptr_t kMoverCarry = 0x00965780;
-constexpr uintptr_t kMoverSampleRing = 0x009650b0; // void* (gentity*): the pose ring of a mover, 0 when it has none
+constexpr uintptr_t kMoverCarry = 0x00965cb0;
+constexpr uintptr_t kMoverSampleRing = 0x009655e0; // void* (gentity*): the pose ring of a mover, 0 when it has none
 constexpr int kRingNewest = 0x380, kRingSampleSize = 0x1c, kRingSampleTime = 0x18;
 constexpr int kEntitySize = 0x31c, kEntityClient = 0x154, kPsOrigin = 0x28;
 constexpr int kGroundNone = 0x3ff, kGroundWorld = 0x3fe;

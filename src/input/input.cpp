@@ -14,7 +14,7 @@
 // match and still work in every menu (the same three hooks as below).
 //
 // Player 1 is the engine's own local client, so its device is switched on the engine's side:
-//   pad:  the engine reads XInputGetState(0) only (UpdateGamepadStatePad0 0x0077c820); the
+//   pad:  the engine reads XInputGetState(0) only (UpdateGamepadStatePad0 0x0077c7f0); the
 //         proxy export answers that call with the state of player 1's pad, or "not connected"
 //         when player 1 has none (and GPad_IsActive(0) reports inactive then).
 //   keyboard and mouse given to a shadow player: while the match runs with no menu open
@@ -23,7 +23,7 @@
 //         mouse buttons 200..; pad keys take another path, 0x0054b740), CL_MouseEvent
 //         0x00542ba0(lc, x, y, dx, dy) gets dx = dy = 0 and the movement is kept here for the
 //         shadow player (the engine still recentres the cursor), and the input source setter
-//         0x006be700(lc, source) ignores "mouse" / "keyboard", so player 1's hints stay on
+//         0x006be510(lc, source) ignores "mouse" / "keyboard", so player 1's hints stay on
 //         the pad glyphs. Escape and the console keys always reach the engine.
 //   The shadow player's usercmd is then built from GetAsyncKeyState and the kept mouse
 //   movement (shadow_client.cpp: ReadPlayerInput) with the fixed key layout in controls.cpp.
@@ -242,19 +242,19 @@ const Detour kInputHooks[3] = {
      sizeof(kProKeyEvent), (void*)HookKeyEvent, (void**)&oKeyEvent},
     {"CL_MouseEvent (mouse movement for the shadow player that owns the mouse)", 0x00542ba0, kProMouseEvent,
      sizeof(kProMouseEvent), (void*)HookMouseEvent, (void**)&oMouseEvent},
-    {"Com_LocalClient_LastInput_Set (player 1 stays on pad glyphs while a shadow player has the keyboard)", 0x006be700,
+    {"Com_LocalClient_LastInput_Set (player 1 stays on pad glyphs while a shadow player has the keyboard)", 0x006be510,
      kProLastInputSet, sizeof(kProLastInputSet), (void*)HookLastInputSet, (void**)&oLastInputSet},
 };
 
-// GPad_IsActive(pad) (0x0077c430) runs right after UpdateGamepadStatePad0 in the gamepad
+// GPad_IsActive(pad) (0x0077c400) runs right after UpdateGamepadStatePad0 in the gamepad
 // update. While player 1 has no pad (p1_pad < 0) the engine's pad 0 is reported inactive,
 // so a pad of another player never moves player 1 as well.
 volatile int g_padReportedInactive = -1;
-constexpr uintptr_t kPadFunctionAfterIsActive = 0x0077d217; // return address of the pad function's GPad_IsActive call
+constexpr uintptr_t kPadFunctionAfterIsActive = 0x0077d1e7; // return address of the pad function's GPad_IsActive call
 typedef char(__cdecl* GpadIsActive_t)(int);
 static GpadIsActive_t oGpadIsActive;
 static char __cdecl HookGpadIsActive(int pad) {
-    // The call from the pad function (0x0077d212) decides whether the sticks and the button
+    // The call from the pad function (0x0077d1e2) decides whether the sticks and the button
     // events of player 1's pad are worked off. In the pass of a shadow player they are not:
     // the commands of those events would run on that player's cgame block (see
     // HookGamepadUpdate, steam_offline.cpp).
@@ -267,7 +267,7 @@ static char __cdecl HookGpadIsActive(int pad) {
 }
 static const uint8_t kProGpadIsActive[] = {0x8b, 0x44, 0x24, 0x04, 0x6b, 0xc0, 0x7c};
 const Detour kGpadInjectHook = {"GPad_IsActive (pad exclusive to another player)",
-                                0x0077c430,
+                                0x0077c400,
                                 kProGpadIsActive,
                                 sizeof(kProGpadIsActive),
                                 (void*)HookGpadIsActive,
