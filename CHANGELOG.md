@@ -6,7 +6,7 @@ To release: rename the section "Unreleased" to the new version (`## v1.2.3`), ad
 
 ## Unreleased
 
-## v0.4.0-rc.1
+## v0.4.0
 
 - **For the game with its update of 10 December 2026** (Steam build 26246213). Steam installs that update by itself as soon as it is online, and the versions up to v0.3.2 do nothing on the updated game. This version works on the updated game only; on the game before the update keep v0.3.2. The version number in the game's main menu is the same for both, the README says how to tell them apart.
 - The mod says so in a message when the game is a build it does not know, and which version fits. Before, it only wrote a line into its log and did nothing.
