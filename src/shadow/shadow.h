@@ -24,7 +24,7 @@ constexpr size_t kCtrlMapSize = 0x18;
 constexpr size_t kSvClientSize = 0x4e180;
 constexpr size_t kSvClientSteamAuthorized = 0x13817 * 4; // byte: 1 = Steam auth done (no runframe kick)
 constexpr uintptr_t kClFrame = 0x00551cd0;               // void (int lc, int msec)
-constexpr uintptr_t kXuidForController = 0x0086e2d0;     // uint64* (int controller)
+constexpr uintptr_t kXuidForController = 0x0086e850;     // uint64* (int controller)
 // cl layout used here
 constexpr size_t kClSnapServerTime = 0x58, kClServerId = 0x2abc, kClTimeoutCount = 0x48;
 constexpr size_t kClCmds = 0x42ca8, kClCmdSize = 0x3c, kClCmdMask = 0x7f, kClCmdNumber = 0x44aa8;

@@ -2,9 +2,15 @@
 
 All notable changes to bo2split are listed here, newest first. Each version has a release with the built DLL.
 
-To release: rename the section "Unreleased" to the new version (`## v1.2.3`), add an empty "Unreleased" above it, set the same number in `src/core/version.h`, and merge `develop` into `main`. The workflow then tags the merge and makes the release with this section as its text.
+To release: rename the section "Unreleased" to the new version (`## v1.2.3`), add an empty "Unreleased" above it, set the same number in `src/core/version.h`, and merge `develop` into `main`. The workflow then tags the merge and makes the release with this section as its text. A release candidate is named `## v1.2.3-rc.1` and is made by the merge into `develop`; the heading is renamed for the next candidate and for the release.
 
 ## Unreleased
+
+## v0.4.0
+
+- **For the game with its update of 10 December 2026** (Steam build 26246213). Steam installs that update by itself as soon as it is online, and the versions up to v0.3.2 do nothing on the updated game. This version works on the updated game only; on the game before the update keep v0.3.2. The version number in the game's main menu is the same for both, the README says how to tell them apart.
+- The mod says so in a message when the game is a build it does not know, and which version fits. Before, it only wrote a line into its log and did nothing.
+- Release candidates: a version for trying out before the release is published as a pre-release. The update check does not announce a pre-release; who runs one is told when the release of the same number is out.
 
 ## v0.3.2
 

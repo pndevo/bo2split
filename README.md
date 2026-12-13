@@ -18,6 +18,16 @@
 
 ---
 
+> [!WARNING]
+> **The game got an update on 10 December 2026, and each version of bo2split works with one build of the game only.**
+>
+> | Your game | Build ID in Steam | Size of `t6zm.exe` | Use |
+> |---|---|---|---|
+> | **With the update** (what Steam installs now) | 26246213 | 12,546,560 bytes | **bo2split v0.4.0 or newer** |
+> | Before the update | 24784239 | 12,543,488 bytes | [bo2split v0.3.2](https://github.com/pndevo/bo2split/releases/tag/v0.3.2), and keep Steam offline so that the game stays as it is |
+>
+> The version number in the game's main menu is the same for both. The build ID is in the Steam library: right click the game, Properties, Updates. No need to look it up first: with the wrong pair the mod does nothing and says in a message at the start of the game which version fits. After a further update of the game the mod needs a new version; look at the [releases](https://github.com/pndevo/bo2split/releases).
+
 The PC version of Black Ops II never shipped the split-screen the consoles had. bo2split adds it: a single replacement `XINPUT1_3.dll` in the game folder, no second game instance, no second account, no window juggling. Plug in the gamepads, press A in the lobby, play.
 
 > **Offline and local only.** The mod acts only while the Steam client is in offline mode. While Steam is online it changes nothing in the game: no patch, no hook; it only saves the game's script update to the game folder (see [Install](#install)). Nothing about you or the game is sent to any server, and there is no online play with it. The only request the mod makes is one to GitHub at the start of the game, to ask whether a newer release is out; `update_check=0` in `bo2ss.ini` switches it off. It is for playing at one screen with friends.
@@ -51,7 +61,7 @@ The split direction is `split_vertical`, the layout with three players `layout_t
 
 ## Install
 
-1. Copy `XINPUT1_3.dll` and `bo2ss.ini` into the game folder, next to `t6zm.exe`. In the Steam library: right click the game, Manage, Browse local files.
+1. Take the version of the mod that fits your game (see the warning at the top). Copy `XINPUT1_3.dll` and `bo2ss.ini` into the game folder, next to `t6zm.exe`. In the Steam library: right click the game, Manage, Browse local files.
 2. Get the game's script update, once (see below). **Without it no match starts.**
 3. Put Steam into offline mode (Steam menu, "Go Offline").
 4. Optional: copy `panel.ps1` and `panel.bat` into the game folder too, for the settings window.
@@ -93,10 +103,10 @@ The map choice shows only the base game's map. A DLC map that you own and have i
 | | |
 |---|---|
 | Game | Call of Duty: Black Ops II, Zombies (`t6zm.exe`) |
-| Distribution | Steam (PE timestamp of the executable: `0x6a8332d9`) |
+| Distribution | Steam, the game as it is since its update of 10 December 2026: build ID 26246213 (PE timestamp of the executable: `0x6adf0aae`). For the game before that update use [v0.3.2](https://github.com/pndevo/bo2split/releases/tag/v0.3.2) |
 | Architecture | 32-bit, Direct3D 11 |
 | Maps played | TranZit (story), Survival on Town, Farm, Diner and Bus Depot, Origins from the installed DLC |
-| Other executables | Not supported. The mod reads the executable's timestamp at start; with any other build it writes that into its log and changes nothing. |
+| Other executables | Not supported. The mod reads the executable's timestamp at start; with any other build it says so in a message, writes that into its log and changes nothing. After an update of the game the mod needs a new version |
 
 The mod hooks the engine at fixed addresses, so it is tied to this one build. An update of the game needs an update of the mod.
 

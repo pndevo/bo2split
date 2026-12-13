@@ -7,20 +7,20 @@
 #include <shellapi.h>
 #pragma comment(lib, "shell32.lib")
 
-// Steam offline mode: the "xsigninlive" command (Live_ConnectToDemonware, 0x00870a80)
+// Steam offline mode: the "xsigninlive" command (Live_ConnectToDemonware, 0x00870ff0)
 // shows PLATFORM_STEAM_OFFLINE when SteamUser()->BLoggedOn() is false.
 const BytePatch kSignInPatches[] = {
     // jne connect_path -> jmp ret: return silently instead of opening the error popup.
-    {"skip PLATFORM_STEAM_OFFLINE popup", L"offline_signin_fix", nullptr, 0x00870a8c, {0x75, 0x19}, {0xeb, 0x18}, 2},
-    // Live connection state machine, state 10 (connected) handler 0x00870050: per frame it
+    {"skip PLATFORM_STEAM_OFFLINE popup", L"offline_signin_fix", nullptr, 0x00870ffc, {0x75, 0x19}, {0xeb, 0x18}, 2},
+    // Live connection state machine, state 10 (connected) handler 0x008705c0: per frame it
     // checks the Demonware socket and otherwise resets to WIN_STATUS_ERROR. ret at entry;
     // Demonware services keep failing gracefully (status != BD_CONNECTED) and nothing is sent
     // anywhere.
     {"fake live: keep connected state",
      L"offline_fake_live",
      nullptr,
-     0x00870050,
-     {0x56, 0xe8, 0x2a, 0x10, 0xfd},
+     0x008705c0,
+     {0x56, 0xe8, 0x1a, 0x10, 0xfd},
      {0xc3, 0x90, 0x90, 0x90, 0x90},
      5},
     // Lua Engine.IsSignedInToDemonware: call IsConnectedToDemonware -> mov al, 1.
@@ -28,11 +28,11 @@ const BytePatch kSignInPatches[] = {
     {"Lua IsSignedInToDemonware -> true",
      L"lua_demonware_true",
      nullptr,
-     0x009426d1,
-     {0xe8, 0xca, 0xe2, 0xf2, 0xff},
+     0x00942b61,
+     {0xe8, 0xaa, 0xe3, 0xf2, 0xff},
      {0xb0, 0x01, 0x90, 0x90, 0x90},
      5},
-    // Steam_ServerInit (0x00863e10) calls SteamGameServer_Init(ip, 0x223e, port, 0xffff,
+    // Steam_ServerInit (0x00864390) calls SteamGameServer_Init(ip, 0x223e, port, 0xffff,
     // eServerModeAuthenticationAndSecure, "1.0.0.0"): the listen server asks Steam for a
     // VAC-secured session ("waiting on secure VAC policy" in the log). A local lobby needs
     // no authentication: push 3 -> push 1 (eServerModeNoAuthentication), so no VAC policy
@@ -40,7 +40,7 @@ const BytePatch kSignInPatches[] = {
     {"steam game server: no authentication, no VAC",
      L"steam_server_no_vac",
      nullptr,
-     0x00863e8d,
+     0x0086440d,
      {0x6a, 0x03, 0x0f, 0xb7, 0xf8},
      {0x6a, 0x01, 0x0f, 0xb7, 0xf8},
      5},
@@ -195,11 +195,11 @@ static void __cdecl HookExecCommand(int lc, int controller, int source, const ch
     oExecCommand(lc, controller, source, text);
 }
 
-// Not hooked: 0x009317a0 looks like an event start but is LUI_GetRootNameForController(controller),
+// Not hooked: 0x00931c50 looks like an event start but is LUI_GetRootNameForController(controller),
 // one argument, 108 callers.
 
-// UpdateGamepadStatePad0 (0x0077c820) runs on the main thread at the start of every view
-// pass (from the pad function 0x0077d200). Naked hook: registers and the original's arguments
+// UpdateGamepadStatePad0 (0x0077c7f0) runs on the main thread at the start of every view
+// pass (from the pad function 0x0077d1d0). Naked hook: registers and the original's arguments
 // stay untouched.
 // The pad function reads the pad, then turns the buttons that went down since the last read
 // into key events, whose commands run at once on the cgame block in place. In the pass of a
@@ -230,29 +230,29 @@ static const uint8_t kProExecCommand[] = {0xb8, 0x0c, 0x10, 0x00, 0x00};
 static const uint8_t kProLuaRegister[] = {0x53, 0x55, 0x8b, 0x6c, 0x24, 0x0c};
 
 const Detour kGamepadDriverHook = {"UpdateGamepadStatePad0 (per-frame driver)",
-                                   0x0077c820,
+                                   0x0077c7f0,
                                    kProGamepadUpdate,
                                    sizeof(kProGamepadUpdate),
                                    (void*)HookGamepadUpdate,
                                    &oGamepadUpdate};
 
 const Detour kSteamTraceHooks[] = {
-    {"Lua Engine function registration", 0x009485e0, kProLuaRegister, sizeof(kProLuaRegister), (void*)HookLuaRegister,
+    {"Lua Engine function registration", 0x00948a80, kProLuaRegister, sizeof(kProLuaRegister), (void*)HookLuaRegister,
      (void**)&oLuaRegister},
-    {"Com_PrintMessage", 0x006c33c0, kProPrintMessage, sizeof(kProPrintMessage), (void*)HookPrintMessage,
+    {"Com_PrintMessage", 0x006c31d0, kProPrintMessage, sizeof(kProPrintMessage), (void*)HookPrintMessage,
      (void**)&oPrintMessage},
-    {"Cmd_ExecuteSingleCommand", 0x006bd2d0, kProExecCommand, sizeof(kProExecCommand), (void*)HookExecCommand,
+    {"Cmd_ExecuteSingleCommand", 0x006bd0e0, kProExecCommand, sizeof(kProExecCommand), (void*)HookExecCommand,
      (void**)&oExecCommand},
 };
 
 // --- Steam build: the Online button opens the local lobby (offline_fake_live=1) ---------
 //
 // Online, the button runs xsigninlive -> Demonware connect -> a lobby. Offline we jump here
-// from 0x00870a8e (nothing pushed yet, so plain ret works) and open the local split-screen
+// from 0x00870ffe (nothing pushed yet, so plain ret works) and open the local split-screen
 // lobby without any network.
 
 namespace steam {
-constexpr uintptr_t kOnlineButtonPopupSite = 0x00870a8e;
+constexpr uintptr_t kOnlineButtonPopupSite = 0x00870ffe;
 } // namespace steam
 
 bool g_lobbyOpened;
@@ -271,8 +271,8 @@ void ExecCmd(const char* text) {
     engine::ExecCommandText(0, 0, text);
 }
 
-// LUI events, built the way the engine does it (open_menu in 0x0070d1e0, gamepad_button in
-// the LUI key handler 0x00934670): begin an event on the controller's root, set the fields
+// LUI events, built the way the engine does it (open_menu in 0x0070d200, gamepad_button in
+// the LUI key handler 0x00934b20): begin an event on the controller's root, set the fields
 // of its table, send. Game thread only.
 namespace lui {
 static void* Begin(int controller, const char* name, int rootController = -1) {

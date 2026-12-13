@@ -28,7 +28,8 @@ void OpenInBrowser(const wchar_t* url) {
     ShellExecuteW(nullptr, L"open", L"explorer.exe", url, nullptr, SW_SHOWNORMAL);
 }
 
-// "v1.2.3" or "1.2.3" -> three numbers; false when the text is not a version.
+// "v1.2.3" or "1.2.3" -> three numbers; false when the text is not a version. What follows
+// the third number (the "-rc.1" of a release candidate) is not read here.
 static bool ParseVersion(const char* text, int out[3]) {
     if (*text == 'v' || *text == 'V') ++text;
     out[0] = out[1] = out[2] = 0;
@@ -100,7 +101,10 @@ static DWORD WINAPI UpdateCheckThread(LPVOID) {
         Log("[update] newest release '%s' is not a version number", tag);
         return 0;
     }
-    if (!Newer(latest, own)) {
+    // A release candidate is older than the release of the same number.
+    bool candidate = strchr(BO2SS_VERSION, '-') != nullptr;
+    bool sameNumber = !Newer(latest, own) && !Newer(own, latest);
+    if (!Newer(latest, own) && !(candidate && sameNumber)) {
         Log("[update] this is v%s, the newest release is %s: up to date", BO2SS_VERSION, tag);
         return 0;
     }

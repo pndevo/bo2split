@@ -8,11 +8,11 @@
 #include "engine/client.h"
 #include "view/view_private.h"
 
-// CG_DrawActiveFrame -> 0x004ee3c0 (prediction wrapper, calls CG_PredictPlayerState 0x004edb70
-// and the viewmodel update) runs AFTER 0x00523080. The prediction replays player 1's usercmds
+// CG_DrawActiveFrame -> 0x004ee360 (prediction wrapper, calls CG_PredictPlayerState 0x004edb10
+// and the viewmodel update) runs AFTER 0x00523000. The prediction replays player 1's usercmds
 // on the predicted playerState (PM_UpdateViewAngles: cmd angles + delta_angles) or, without
 // a replay, copies the cached viewangles cg+0x80b70 (player 1's) into +0x1f8. In the second
-// pass the pad facing is written back after it, before the view calc (0x00522500).
+// pass the pad facing is written back after it, before the view calc (0x00522480).
 typedef void(__cdecl* CgPredict_t)(int);
 static CgPredict_t oCgPredict;
 static void __cdecl HookCgPredict(int lc) {
@@ -87,7 +87,7 @@ static void __cdecl HookCgPredict(int lc) {
         ShadowServerCommands(g_viewPass - 1, cg);
     // Player 2's action slots (d-pad) and scoreboard: the engine's handlers on player 2's block.
     if (g_cgSwapped && g_psSwapped && cg && g_viewPass >= 1 && g_viewPass <= 3) ShadowControlsSecondPass(cg);
-    // p2_pred_ground=1: CG_PredictPlayerState (0x004edce4 ..) copies the snapshot's playerState
+    // p2_pred_ground=1: CG_PredictPlayerState (0x004edc84 ..) copies the snapshot's playerState
     // (0x2a08 bytes) over the predicted one when the snapshot is new OR the predicted
     // playerState stands on an entity (groundEntityNum ps+0xa4 neither 0x3ff none nor 0x3fe
     // world). The snapshot is player 1's in both passes: with player 2 standing on a mover
@@ -137,8 +137,8 @@ static void __cdecl HookCgPredict(int lc) {
     }
     // p_damage_feedback=1: the hit feedback of a shadow player (view kick, damage direction
     // indicator, red flash). Right after this call the cgame compares the damage counter of the
-    // predicted playerState with the one it kept from before the prediction (0x004ea830: on a
-    // change with an amount, CG_SetDamageViewKick 0x004ea0c0 fills one of the eight indicator
+    // predicted playerState with the one it kept from before the prediction (0x004ea7d0: on a
+    // change with an amount, CG_SetDamageViewKick 0x004ea060 fills one of the eight indicator
     // entries at cg+0x69710). In a shadow pass the playerState is swapped in before the
     // prediction, so the kept counter already is the new one and no hit is ever seen; in a frame
     // with a new snapshot the prediction has put player 1's playerState there, and the
@@ -174,7 +174,7 @@ static void __cdecl HookCgPredict(int lc) {
     }
 }
 static const uint8_t kProCgPredict[] = {0x83, 0xec, 0x44, 0x53, 0x8b, 0x1d, 0x5c, 0xf7, 0x05, 0x01};
-// The prediction wrapper 0x004ee3c0 ends with CL_CopyPlayerStateFieldsForPacket 0x00545570
+// The prediction wrapper 0x004ee360 ends with CL_CopyPlayerStateFieldsForPacket 0x00545570
 // (lc, ps+0x104): it copies ps+0x104..+0x144 (floats) and ps+0x14c..+0x154 of the predicted
 // playerState into cl+0x2c24..0x2c74, which CL_WritePacket (0x0054c2a0) sends with the next
 // packet. In the second pass that playerState is player 2's, so the copy is skipped while the
@@ -189,14 +189,14 @@ static void __cdecl HookCopyPsFieldsForPacket(int lc, void* ps) {
 static const uint8_t kProCopyPsFieldsForPacket[] = {0x8b, 0x4c, 0x24, 0x04, 0x33, 0xc0};
 // Every CG_DrawActiveFrame (so every pass) first runs CL_CreateNewCommands (0x00544680 ->
 // 0x005445c0 -> CL_CreateCmd 0x005442e0, usercmd into cl+0x42ca8[cmdNumber & 0x7f]) and ends
-// with CG_SubmitInputAndView 0x004b1ec0(lc, ..), which writes the cgame's input state for the
+// with CG_SubmitInputAndView 0x004b1e90(lc, ..), which writes the cgame's input state for the
 // next usercmd into cl: CL_SetUserCmdWeapons 0x00545470 (cg+0x69674 weaponSelect, cg+0x696cc
 // offhand, the alt id of the slot -> cl+0x2be8..0x2bf0, CL_FinishMove 0x0054bf60 puts them
 // into cmd+0x18..0x20), the sensitivity scale (0x00545640 -> cl+0x2bf4), the view angle
 // offsets added to cl.viewangles (0x005454b0 -> cl+0x2c00..0x2c08) and the cgame button bits
 // (0x00547580: cg+0x80b3c/0x80b40 OR-ed into cl+0x2c80/0x2c84). In the second pass that is
 // player 2's block: its weaponSelect (the weapon player 1 held when the block was copied, or
-// what the pass-2 validation 0x00524220 picked from player 2's list) would land in player 1's
+// what the pass-2 validation 0x005241a0 picked from player 2's list) would land in player 1's
 // cl, the next frame's first usercmd would ask the server for it and the second usercmd of the frame
 // (built in pass 2 from pass 1's values, same serverTime) is dropped by the server: player 1
 // could never switch weapons. With p2_keep_cl_input=1 the range cl+0x2be8..0x2c8c is saved
@@ -217,7 +217,7 @@ static void __cdecl HookCgSubmitInputAndView(int lc, int a, int b) {
     KeepPlayer1AimState();
     // The turn rate of a shadow player's pad (look_native) needs what the game keeps for player
     // 1's: the field of view factor the pass just stored in the aim state of local client 0
-    // (0x0048cad0: the view's tanHalfFovY against the one of a field of view of 65) and the
+    // (0x0048cab0: the view's tanHalfFovY against the one of a field of view of 65) and the
     // aim-down-sights fraction of the pass's predicted playerState.
     if (g_cgSwapped && g_viewPass >= 1 && g_viewPass <= 3) {
         const uint8_t* cg = *(const uint8_t* const*)engine::kCg;
@@ -227,7 +227,7 @@ static void __cdecl HookCgSubmitInputAndView(int lc, int a, int b) {
     }
     if (keep) {
         // p2_recoil=1: the call hands the kick angles of this frame (CG_KickAngles
-        // 0x00521290, integrated from the kick velocity BG_WeaponFireRecoil set, at most 10
+        // 0x00521210, integrated from the kick velocity BG_WeaponFireRecoil set, at most 10
         // degrees) to CL_SetUserCmdAngleOffsets 0x005454b0, which stores them in the client
         // struct (cl+0x2c00 pitch, +0x2c04 yaw, +0x2c08 roll); the usercmd angles get them on
         // top of the facing, which is how recoil turns the view and the aim of player 1. In a
@@ -261,9 +261,9 @@ static void __cdecl HookCgSubmitInputAndView(int lc, int a, int b) {
     }
 }
 static const uint8_t kProCgSubmitInputAndView[] = {0x83, 0xec, 0x0c, 0x56, 0x8b, 0x35, 0x5c, 0xf7, 0x05, 0x01};
-// The pad's part of a usercmd, 0x0048eea0(input, output): it copies the view angles of the
+// The pad's part of a usercmd, 0x0048ee80(input, output): it copies the view angles of the
 // input (pitch at +4, yaw at +0x10) to the output (two floats) and then turns them by the
-// right stick (0x0048d4e0) and the aim assist, each by the whole frame time. The game builds a
+// right stick (0x0048d4c0) and the aim assist, each by the whole frame time. The game builds a
 // usercmd at the start of every CG_DrawActiveFrame, so with N views player 1 would turn N times
 // per frame: N times the turn rate of the game's dvars, and up to speed N * N times as fast.
 // It also works on the aim state of local client 0 (engine::kAimState), which every pass fills
@@ -299,7 +299,7 @@ static void __cdecl HookAimPadInput(const uint8_t* in, float* out) {
         if (g_p1AimStateFrame && g_renderFrames - g_p1AimStateFrame <= 1 && *(const int*)(in + 0x2c) == 0)
             memcpy((void*)engine::kAimState, g_p1AimState, sizeof(g_p1AimState));
     }
-    // look_accel=0: no run-up of the turn rate. The turn (0x0048d4e0) raises a growing rate by
+    // look_accel=0: no run-up of the turn rate. The turn (0x0048d4c0) raises a growing rate by
     // aim_accel_turnrate_lerp per second while the dvar aim_accel_turnrate_enabled is set; the
     // dvar reads as off for the length of the call.
     uint8_t* accel = *(uint8_t**)engine::kAimAccelTurnrateEnabledDvar;
@@ -356,13 +356,13 @@ static __declspec(naked) void HookCgSetupViewModel() {
 static const uint8_t kProCgSetupViewModel[] = {0x81, 0xec, 0x78, 0x01, 0x00, 0x00};
 
 const Detour kViewPredictHooks[] = {
-    {"CG prediction wrapper (pad facing after the prediction)", 0x004ee3c0, kProCgPredict, sizeof(kProCgPredict),
+    {"CG prediction wrapper (pad facing after the prediction)", 0x004ee360, kProCgPredict, sizeof(kProCgPredict),
      (void*)HookCgPredict, (void**)&oCgPredict},
     {"CL_CopyPlayerStateFieldsForPacket (skipped in the second pass)", 0x00545570, kProCopyPsFieldsForPacket,
      sizeof(kProCopyPsFieldsForPacket), (void*)HookCopyPsFieldsForPacket, (void**)&oCopyPsFieldsForPacket},
-    {"CG_SubmitInputAndView (player 1's cl input state kept in the second pass)", 0x004b1ec0, kProCgSubmitInputAndView,
+    {"CG_SubmitInputAndView (player 1's cl input state kept in the second pass)", 0x004b1e90, kProCgSubmitInputAndView,
      sizeof(kProCgSubmitInputAndView), (void*)HookCgSubmitInputAndView, (void**)&oCgSubmitInputAndView},
-    {"pad part of a usercmd (player 1 turns once per frame)", 0x0048eea0, kProAimPadInput, sizeof(kProAimPadInput),
+    {"pad part of a usercmd (player 1 turns once per frame)", 0x0048ee80, kProAimPadInput, sizeof(kProAimPadInput),
      (void*)HookAimPadInput, (void**)&oAimPadInput},
     {"CG setup viewmodel (diagnostics p2_vm_log)", 0x005379c0, kProCgSetupViewModel, sizeof(kProCgSetupViewModel),
      (void*)HookCgSetupViewModel, (void**)&oCgSetupViewModel},

@@ -4,6 +4,10 @@ name: build
 # develop) also makes a release when the newest version in CHANGELOG.md has no tag yet: the
 # first heading of the form "## v1.2.3" names the version, and its section becomes the text of
 # the release. A merge that does not add a version heading only builds.
+#
+# A push to develop makes a release candidate the same way when that first heading has the
+# form "## v1.2.3-rc.1": a pre-release, which GitHub does not show as the latest release and
+# the mod's update check does not announce. main never makes a release candidate.
 
 on:
   push:
@@ -73,15 +77,19 @@ jobs:
 
       - name: Version from the changelog
         id: version
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
         shell: pwsh
         run: |
           $lines = Get-Content CHANGELOG.md
           $start = -1
           for ($i = 0; $i -lt $lines.Count; $i++) {
-            if ($lines[$i] -match '^## (v\d+\.\d+\.\d+)\s*$') { $start = $i; $tag = $Matches[1]; break }
+            if ($lines[$i] -match '^## (v\d+\.\d+\.\d+(-rc\.\d+)?)\s*$') { $start = $i; $tag = $Matches[1]; break }
           }
           if ($start -lt 0) { Write-Host 'CHANGELOG.md names no version: no release'; exit 0 }
+          $candidate = $tag -match '-rc\.'
+          $onMain = '${{ github.ref }}' -eq 'refs/heads/main'
+          if ($candidate -and $onMain) { Write-Host "$tag is a release candidate: main makes no release of it"; exit 0 }
+          if (-not $candidate -and -not $onMain) { Write-Host "$tag is a release: it is made by the merge into main"; exit 0 }
           $end = $lines.Count
           for ($i = $start + 1; $i -lt $lines.Count; $i++) {
             if ($lines[$i] -match '^## ') { $end = $i; break }
@@ -89,7 +97,12 @@ jobs:
           if (git ls-remote --tags origin "refs/tags/$tag") { Write-Host "$tag has a tag already: no release"; exit 0 }
           $notes = ($lines[($start + 1)..($end - 1)] -join "`n").Trim()
           Set-Content -Path release-notes.md -Value $notes -Encoding utf8
+          if ($candidate) {
+            $notes = "**Release candidate.** A build for trying out before the release; it may still have faults. Reports are welcome in the issues.`n`n" + $notes
+            Set-Content -Path release-notes.md -Value $notes -Encoding utf8
+          }
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "prerelease=$(if ($candidate) { '--prerelease' })" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           Write-Host "release $tag"
 
       - name: Package release
@@ -110,6 +123,8 @@ jobs:
 
           ## Install
 
+          This version is for the game as Steam installs it since its update of 10 December 2026. On the game before that update use v0.3.2.
+
           1. Copy ``XINPUT1_3.dll`` and ``bo2ss.ini`` from the zip into the game folder, next to ``t6zm.exe``.
           2. Get the game's script update, once: start the game one time while Steam is online. A message tells when the file is saved. **Without it no match starts.**
           3. Put Steam into offline mode and start the game.
@@ -129,4 +144,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create '${{ steps.version.outputs.tag }}' "bo2split-${{ steps.version.outputs.tag }}.zip" --target '${{ github.sha }}' --title '${{ steps.version.outputs.tag }}' --notes-file release-notes.md
+        run: gh release create '${{ steps.version.outputs.tag }}' "bo2split-${{ steps.version.outputs.tag }}.zip" --target '${{ github.sha }}' --title '${{ steps.version.outputs.tag }}' --notes-file release-notes.md ${{ steps.version.outputs.prerelease }}

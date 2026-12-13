@@ -7,9 +7,9 @@
 #include <cstdint>
 
 namespace engine {
-constexpr uintptr_t kR_AddCmdSetViewport = 0x0041e680; // void (x, y, w, h): the viewport command
+constexpr uintptr_t kR_AddCmdSetViewport = 0x0041e660; // void (x, y, w, h): the viewport command
 constexpr uintptr_t kFX_CullBoxAgainstPlanes =
-    0x005cd740; // char (planes, count, mins, maxs): 1 = the box is outside one of the planes
+    0x005cd4a0; // char (planes, count, mins, maxs): 1 = the box is outside one of the planes
 constexpr uintptr_t kViewPlanes =
     0x0334577c; // frustum planes kept from the last scene, 0x360 per local client (planes at +4, count at +0x11c)
 constexpr uintptr_t kTraceLinkedPtrs =
