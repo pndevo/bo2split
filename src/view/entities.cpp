@@ -428,6 +428,26 @@ static const uint8_t kProCgAdvanceDObjAnim[] = {0x8b, 0x44, 0x24, 0x0c, 0x8b, 0x
 // itself. p2_tag=1: in the second pass the entry of player 2's entity becomes player 1's, with
 // player 1's body entity (g_p1BodyEnt, the copy the body is drawn from) in the entity slot of
 // player 1 for the duration of the draw; without that copy the entry is dropped. 0 = engine.
+// The entity slot of player 1 (0x01060e48 + 0x380 * number) is read by the engine's worker jobs while
+// the main thread draws (the dobj callback 0x004ec7e0 reads cent+0x68 twice, 0x004eab90 then
+// 0x004eab00). The slot's +0x68 is null, the body entity's is not: the whole body entity copied
+// over the slot for the length of the draw would let a job pass the check on +0x68, and the copy
+// back would null the field before the job uses it. Only the fields the two draws below read are
+// swapped.
+struct CentField {
+    int off, size;
+};
+static const CentField kSwapFields[] = {{0x2c, 12}, {0x160, 4}, {0x1dc, 8}, {0x2b4, 2}, {0x2cf, 1}, {0x378, 4}};
+static void SwapInCentFields(uint8_t* slot, const uint8_t* src, uint8_t* saved) {
+    for (const CentField& f : kSwapFields) {
+        memcpy(saved + f.off, slot + f.off, f.size);
+        memcpy(slot + f.off, src + f.off, f.size);
+    }
+}
+static void SwapOutCentFields(uint8_t* slot, const uint8_t* saved) {
+    for (const CentField& f : kSwapFields)
+        memcpy(slot + f.off, saved + f.off, f.size);
+}
 typedef void(__cdecl* DrawOverheadNames_t)(int);
 static DrawOverheadNames_t oDrawOverheadNames;
 static void __cdecl HookDrawOverheadNames(int lc) {
@@ -460,10 +480,9 @@ static void __cdecl HookDrawOverheadNames(int lc) {
     }
     __declspec(align(16)) static uint8_t saved[engine::kCentSize];
     uint8_t* slot = cents + p1num * engine::kCentSize;
-    memcpy(saved, slot, engine::kCentSize);
-    memcpy(slot, g_p1BodyEnt, engine::kCentSize);
+    SwapInCentFields(slot, g_p1BodyEnt, saved);
     oDrawOverheadNames(lc);
-    memcpy(slot, saved, engine::kCentSize);
+    SwapOutCentFields(slot, saved);
 }
 static const uint8_t kProDrawOverheadNames[] = {0xa1, 0xf0, 0xd2, 0xfb, 0x00, 0x85, 0xc0};
 // The revive icons (0x004ada70, cdecl(lc)): for every client the function reads the entity slot
@@ -485,11 +504,10 @@ static void __cdecl HookDrawReviveIcons(int lc) {
     }
     __declspec(align(16)) static uint8_t saved[engine::kCentSize];
     uint8_t* slot = cents + p1num * engine::kCentSize;
-    memcpy(saved, slot, engine::kCentSize);
-    memcpy(slot, g_p1BodyEnt, engine::kCentSize);
+    SwapInCentFields(slot, g_p1BodyEnt, saved);
     *(uint32_t*)(slot + 0x378) |= 2;
     oDrawReviveIcons(lc);
-    memcpy(slot, saved, engine::kCentSize);
+    SwapOutCentFields(slot, saved);
 }
 static const uint8_t kProDrawReviveIcons[] = {0x81, 0xec, 0xb0, 0x00, 0x00, 0x00, 0x56};
 
