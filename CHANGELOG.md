@@ -6,6 +6,10 @@ To release: rename the section "Unreleased" to the new version (`## v1.2.3`), ad
 
 ## Unreleased
 
+## v0.4.2
+
+- Fixed: the game could crash in a match with two or more players while an effect was attached to player 1's body, for example while player 1 was burning from the lava on TranZit (access violation at 004eab06 in the log).
+
 ## v0.4.1
 
 - Fixed: when player 1 was down, players 2, 3 and 4 saw no revive icon over it. The icon now shows in their views as it does for every other downed player, and turns white while somebody revives player 1.
