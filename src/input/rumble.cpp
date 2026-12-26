@@ -109,8 +109,11 @@ static void __cdecl HookGpadSetHighRumble(int pad, float value) {
 //
 // A rumble of the player itself (a shot, a hit) is started on the player of the snapshot, and
 // the update lets a rumble without a range through only when its entity is that player. In
-// a shadow player's list such an entry is the shadow player's own, so before the update the
-// entries on the snapshot's player are moved to the pass's client number.
+// a shadow player's list such an entry is the shadow player's own, so for the length of the
+// update the entries on the snapshot's player carry the pass's client number. They get their
+// own number back afterwards: the game stops a looping or long rumble by its name and entity
+// number (0x004ef850, the slide's "slide_rumble" of 100 s), and an entry that kept the other
+// number would play on the pad until the pause menu empties the list.
 template <typename F> static void AsPassPlayer(F fn, bool update) {
     uint8_t* cg = *(uint8_t**)engine::kCg;
     int* snapClient = nullptr;
@@ -119,16 +122,23 @@ template <typename F> static void AsPassPlayer(F fn, bool update) {
         if (snap) snapClient = (int*)(snap + 0x1b0);
     }
     int saved = snapClient ? *snapClient : 0;
+    int* moved[kEntries];
+    size_t movedCount = 0;
     if (snapClient) {
         *snapClient = *(const int*)cg;
         if (update && saved != *(const int*)cg) {
             for (size_t i = 0; i < kEntries; i++) {
                 int* e = (int*)(engine::kRumbleState + kListOffset + i * kEntrySize);
-                if (e[0] && e[3] == 1 && e[4] == saved) e[4] = *(const int*)cg; // source 1 = an entity, its number
+                if (e[0] && e[3] == 1 && e[4] == saved) { // source 1 = an entity, its number
+                    e[4] = *(const int*)cg;
+                    moved[movedCount++] = &e[4];
+                }
             }
         }
     }
     fn();
+    for (size_t i = 0; i < movedCount; i++)
+        *moved[i] = saved;
     if (snapClient) *snapClient = saved;
 }
 // Six stack arguments cover every caller; the function reads none past them.
@@ -147,6 +157,7 @@ static void __cdecl HookCgPlayRumble(int a, int b, int c, int d, int e, int f) {
         Log("[rumble] pass %d: start \"%.40s\" (arguments %d %d %d %d)", g_inRenderViews ? g_viewPass : -1,
             (const char*)b, c, d, e, f);
     }
+    if (g_inPlayer1Body) return; // player 1's body in this view, not this player
     AsPassPlayer([&] { oCgPlayRumble(a, b, c, d, e, f); }, false);
 }
 typedef void(__cdecl* CgUpdateRumble_t)(int);
