@@ -6,6 +6,8 @@ To release: rename the section "Unreleased" to the new version (`## v1.2.3`), ad
 
 ## Unreleased
 
+- Fixed: with the Steam overlay on, the first-person view could be placed for the whole screen: hands and weapon cut off at the border between the views, or missing from a view.
+
 ## v0.4.2
 
 - Fixed: the game could crash in a match with two or more players while an effect was attached to player 1's body, for example while player 1 was burning from the lava on TranZit (access violation at 004eab06 in the log).

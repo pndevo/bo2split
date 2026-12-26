@@ -401,51 +401,53 @@ void __cdecl HookRbDraw3D() {
     oRbDraw3D();
 }
 const uint8_t kProRbDraw3D[] = {0x55, 0x8b, 0xec, 0x83, 0xe4, 0xf8};
-static void InstallRSSetViewportsHook(void* ctx) {
-    static bool done;
-    if (done || !ctx) return;
-    done = true;
-    {
-        uintptr_t* vt = *(uintptr_t**)ctx;
+// The entries of the device context's vtable do not stay patched: the D3D11 runtime can write its
+// own functions into them again (seen with the Steam overlay loaded: all five hooks were gone,
+// every view got full-screen viewports and player 1's weapon was missing from its view). So the
+// entries are looked at on every render-target switch and patched anew when one holds a function
+// of d3d11.dll again. An entry that holds anything else is left alone: a hook another module put
+// over this one calls it, and patching over that hook would make the two call each other.
+struct VtableHook {
+    int slot;
+    void* hook;
+    void** original;
+    const char* name;
+};
+static const VtableHook kContextHooks[] = {
+    {12, (void*)HookDrawIndexed, (void**)&oDrawIndexed, "DrawIndexed"},
+    {13, (void*)HookDraw, (void**)&oDraw, "Draw"},
+    {44, (void*)HookRSSetViewports, (void**)&oRSSetViewports, "RSSetViewports"},
+    {45, (void*)HookRSSetScissorRects, (void**)&oRSSetScissorRects, "RSSetScissorRects"},
+    {50, (void*)HookClearRTV, (void**)&oClearRTV, "ClearRenderTargetView"},
+};
+static void InstallContextHooks(void* ctx) {
+    if (!ctx) return;
+    static HMODULE d3d11;
+    if (!d3d11) d3d11 = GetModuleHandleW(L"d3d11.dll");
+    uintptr_t* vt = *(uintptr_t**)ctx;
+    for (const VtableHook& h : kContextHooks) {
+        void* now = (void*)vt[h.slot];
+        if (now == h.hook) continue;
+        if (*h.original) { // installed before
+            HMODULE owner = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               (LPCWSTR)now, &owner);
+            if (owner != d3d11) continue;
+        }
         DWORD old;
-        if (VirtualProtect(vt + 12, 2 * sizeof(uintptr_t), PAGE_READWRITE, &old)) {
-            oDrawIndexed = (DrawIndexed_t)vt[12];
-            vt[12] = (uintptr_t)HookDrawIndexed;
-            oDraw = (Draw_t)vt[13];
-            vt[13] = (uintptr_t)HookDraw;
-            VirtualProtect(vt + 12, 2 * sizeof(uintptr_t), old, &old);
+        if (!VirtualProtect(vt + h.slot, sizeof(uintptr_t), PAGE_READWRITE, &old)) {
+            Log("[view] %s hook: VirtualProtect failed", h.name);
+            continue;
+        }
+        *h.original = now;
+        vt[h.slot] = (uintptr_t)h.hook;
+        VirtualProtect(vt + h.slot, sizeof(uintptr_t), old, &old);
+        static int left = 20;
+        if (left > 0) {
+            --left;
+            Log("[view] %s vtable hook installed (original %p)", h.name, now);
         }
     }
-    {
-        uintptr_t* slot = *(uintptr_t**)ctx + 45;
-        DWORD old;
-        if (VirtualProtect(slot, sizeof(uintptr_t), PAGE_READWRITE, &old)) {
-            oRSSetScissorRects = (RSSetScissorRects_t)*slot;
-            *slot = (uintptr_t)HookRSSetScissorRects;
-            VirtualProtect(slot, sizeof(uintptr_t), old, &old);
-            Log("[view] RSSetScissorRects vtable hook installed (original %p)", (void*)oRSSetScissorRects);
-        }
-    }
-    {
-        uintptr_t* slot = *(uintptr_t**)ctx + 50;
-        DWORD old;
-        if (VirtualProtect(slot, sizeof(uintptr_t), PAGE_READWRITE, &old)) {
-            oClearRTV = (ClearRTV_t)*slot;
-            *slot = (uintptr_t)HookClearRTV;
-            VirtualProtect(slot, sizeof(uintptr_t), old, &old);
-            Log("[view] ClearRenderTargetView vtable hook installed (original %p)", (void*)oClearRTV);
-        }
-    }
-    uintptr_t* slot = *(uintptr_t**)ctx + 44;
-    DWORD old;
-    if (!VirtualProtect(slot, sizeof(uintptr_t), PAGE_READWRITE, &old)) {
-        Log("[view] RSSetViewports hook: VirtualProtect failed");
-        return;
-    }
-    oRSSetViewports = (RSSetViewports_t)*slot;
-    *slot = (uintptr_t)HookRSSetViewports;
-    VirtualProtect(slot, sizeof(uintptr_t), old, &old);
-    Log("[view] RSSetViewports vtable hook installed (original %p)", (void*)oRSSetViewports);
 }
 
 void* oSetTargetViewport;
@@ -487,7 +489,7 @@ static void __cdecl OnAfterSetTargetViewport(uint8_t* state) {
     // would be squeezed into one part (scene 256 px wide, black bar). The scene itself gets its
     // rect from the view's own viewport command, the viewmodel from the depth-range rewrite.
     int rtMode = ReadIniInt(L"p2_rt_rect", 3);
-    InstallRSSetViewportsHook(*(void**)(state + 0x90));
+    InstallContextHooks(*(void**)(state + 0x90));
     if (rtMode >= 3) {
         // 3: scissor = view rect on every screen-sized target, viewport stays the full target;
         // 4: same but not on the backbuffer (id 0); 5: only the first screen-sized target after
@@ -509,7 +511,6 @@ static void __cdecl OnAfterSetTargetViewport(uint8_t* state) {
     }
     if (rtMode == 0 || (rtMode == 2 && state[0x534c] == 0))
         return; // 2: all screen-sized targets except the backbuffer (id 0)
-    InstallRSSetViewportsHook(*(void**)(state + 0x90));
     if (g_vpLogLeft > 0)
         Log("[vp]   (render target switch, target %u, state rect %d %d %d %d)", state[0x534c], *(int*)(state + 0x5328),
             *(int*)(state + 0x532c), *(int*)(state + 0x5330), *(int*)(state + 0x5334));
