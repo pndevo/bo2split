@@ -6,6 +6,8 @@ To release: rename the section "Unreleased" to the new version (`## v1.2.3`), ad
 
 ## Unreleased
 
+- Fixed: on Mob of the Dead the view of player 2 could stay black for the whole match, with only the HUD on it.
+
 ## v0.4.2
 
 - Fixed: the game could crash in a match with two or more players while an effect was attached to player 1's body, for example while player 1 was burning from the lava on TranZit (access violation at 004eab06 in the log).
