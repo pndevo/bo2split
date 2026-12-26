@@ -6,6 +6,8 @@ To release: rename the section "Unreleased" to the new version (`## v1.2.3`), ad
 
 ## Unreleased
 
+- Fixed: the pad of a player 2, 3 or 4 could go on vibrating after a slide, for example down the slide at the start of Buried, until the pause menu was opened or vibration turned off.
+
 ## v0.4.2
 
 - Fixed: the game could crash in a match with two or more players while an effect was attached to player 1's body, for example while player 1 was burning from the lava on TranZit (access violation at 004eab06 in the log).
