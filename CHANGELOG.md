@@ -6,6 +6,7 @@ To release: rename the section "Unreleased" to the new version (`## v1.2.3`), ad
 
 ## Unreleased
 
+- Fixed: the pad of a player 2, 3 or 4 could go on vibrating after a slide, for example down the slide at the start of Buried, until the pause menu was opened or vibration turned off.
 - Fixed: with the Steam overlay on, the first-person view could be placed for the whole screen: hands and weapon cut off at the border between the views, or missing from a view.
 
 ## v0.4.2

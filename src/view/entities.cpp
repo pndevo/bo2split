@@ -23,6 +23,7 @@
 __declspec(align(16)) uint8_t g_p1PredEnt[engine::kCentSize];
 __declspec(align(16)) static uint8_t g_p1BodyEnt[engine::kCentSize];
 bool g_p1PredEntValid;
+bool g_inPlayer1Body; // CG_Player runs for the body copy right now
 typedef void(__fastcall* NotetrackBuf_t)(void* buf);
 typedef void(__cdecl* NotetrackSet_t)(void* buf);
 typedef void(__cdecl* NotetrackClear_t)();
@@ -39,7 +40,11 @@ static void __cdecl HookCgPlayer(int lc, void* cent) {
             cent, *(const uint8_t*)(*(uint8_t**)(*(uint8_t**)engine::kCg + engine::kCgSnap) + 0x28),
             *(const int*)(*(uint8_t**)(*(uint8_t**)engine::kCg + engine::kCgSnap) + 0x1b0), **(int**)engine::kCg,
             *(const int*)(*(uint8_t**)engine::kCg + 0x480a0));
+    // The body copy is player 1's in another player's view: a rumble it starts (the slide,
+    // every frame, the copy being new each time) is not one the view's player feels.
+    g_inPlayer1Body = cent == g_p1BodyEnt;
     oCgPlayer(lc, cent);
+    g_inPlayer1Body = false;
     if (trace) Log("[p2] body trace: CG_Player done");
 }
 static const uint8_t kProCgPlayer[] = {0x83, 0xec, 0x6c, 0x53, 0x55, 0x56};
@@ -526,8 +531,8 @@ const Detour kViewEntityHooks[] = {
      sizeof(kProDrawOverheadNames), (void*)HookDrawOverheadNames, (void**)&oDrawOverheadNames},
     {"Revive icons (a shadow player sees the icon over a downed player 1)", 0x004ada70, kProDrawReviveIcons,
      sizeof(kProDrawReviveIcons), (void*)HookDrawReviveIcons, (void**)&oDrawReviveIcons},
-    {"CG_Player (diagnostics p2_body_trace)", 0x004e95f0, kProCgPlayer, sizeof(kProCgPlayer), (void*)HookCgPlayer,
-     (void**)&oCgPlayer},
+    {"CG_Player (no rumble from player 1's body; diagnostics p2_body_trace)", 0x004e95f0, kProCgPlayer,
+     sizeof(kProCgPlayer), (void*)HookCgPlayer, (void**)&oCgPlayer},
     {"R_AddDObjToScene (diagnostics p2_body_trace)", 0x004106d0, kProAddDObjToScene, sizeof(kProAddDObjToScene),
      (void*)HookAddDObjToScene, (void**)&oAddDObjToScene},
 };
