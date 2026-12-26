@@ -235,6 +235,8 @@ void ShadowRumbleSwapOut();
 void ShadowRumbleFrame();
 void ShadowRumbleShot(const uint8_t* cg); // the fire rumble of the weapon in hand, in the player's own pass
 extern const Detour kRumbleHooks[4];
+// view/entities.cpp
+extern bool g_inPlayer1Body; // CG_Player runs for the body of player 1 in a shadow player's view
 // lobby.cpp (lobby_join=1: players join in the lobby with A on their pad, B leaves)
 bool LobbyJoinOn();
 int LobbyJoined();        // players 2..4 that joined: 0..3
