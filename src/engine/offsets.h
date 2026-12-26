@@ -56,13 +56,17 @@ constexpr int kCgShellshockKick = 0x698a0;      // three floats: pitch and yaw t
                                                 // one more the update sets to 0
 constexpr int kCgClientInfo = 0x69a60;          // array of 18 clientinfo entries
 constexpr int kCgVisionSets = 0x7cb00;          // the vision sets in use: settings, names (+0xef8), blend weights
-constexpr size_t kCgVisionSetsSize = 0x3600;    // up to cg+0x80100
+constexpr size_t kCgVisionSetsSize = 0x3c18;    // up to cg+0x80718, the target settings of the last stand slot
 // Vision set slots (8 slots of kCgVisionSetSize bytes each): the settings in use, the settings a
-// blend started from; slot 7 is the last stand set, its name is a string of 0x40 bytes.
+// blend started from; slot 7 is the last stand set, its name is a string of 0x40 bytes. The settings a
+// blend goes to follow at cg+0x7f9f8, and at cg+0x808f8 the state of each slot (0x10 bytes: start
+// time, duration, blend, kind at +0xc; kind 0 is off, and without the first slot the view is black).
 constexpr int kCgVisionSetCurrent = 0x7dbf8;
 constexpr int kCgVisionSetFrom = 0x7eaf8;
 constexpr size_t kCgVisionSetSize = 0x1e0;
 constexpr int kVisionSetSlotLastStand = 7;
+constexpr int kCgVisionSetStates = 0x808f8;
+constexpr size_t kCgVisionSetStateSize = 0x10;
 constexpr int kCgVisionSetLastStandName = 0x809f8;
 constexpr int kCgOldPsDamageEvent = 0x80b80; // int, the damage counter of the playerState before the prediction
 // The gump fade (the rectangle of one colour that hides a view while a gump loads; drawn by 0x004b0fa0).

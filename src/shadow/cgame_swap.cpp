@@ -152,6 +152,10 @@ void ShadowCgSwapIn(uint8_t* cg, int slot) {
     memcpy(cg + engine::kCgVisionSets, g_cgSave + engine::kCgVisionSets, engine::kCgVisionSetsSize);
     memcpy(cg + engine::kCgVisionSetCurrent + lastStand, ownSlot[0], engine::kCgVisionSetSize);
     memcpy(cg + engine::kCgVisionSetFrom + lastStand, ownSlot[1], engine::kCgVisionSetSize);
+    // The states of the slots belong to the settings: a block copied before the map switched its
+    // vision set on would keep it off (Mob of the Dead: the whole view of player 2 black).
+    memcpy(cg + engine::kCgVisionSetStates, g_cgSave + engine::kCgVisionSetStates,
+           engine::kVisionSetSlotLastStand * engine::kCgVisionSetStateSize);
     g_cgSwapped = true;
     if (fresh) memset(g_blurSlot[slot], 0, sizeof(g_blurSlot[slot]));
     memcpy(g_blurSave, (const void*)engine::kScriptBlur, sizeof(g_blurSave));
