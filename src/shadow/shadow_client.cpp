@@ -414,6 +414,7 @@ static void P2FillUsercmdFromPad(uint8_t* cmd, float dtMs) {
     // The ADS action's usercmd bits (kBitsAds), for the local zoom prediction (p2_interp_ads=2).
     g_shadowAdsHeld[0] = (buttons & 0x00100280) != 0;
     ShadowAimInput(0, st.pad, g_p2Pitch, g_p2Yaw, rx, ry, lx, ly, buttons, buttons2);
+    buttons = ShadowAimMelee(0, cmd, buttons);
     // Weapon cycle: rising edge of the pseudo bit -> CG_WeapNext_f on player 2's block in the
     // next second pass (HookCgPredict); the bit never reaches the usercmd.
     {
@@ -718,6 +719,7 @@ static void ExtraFillUsercmd(ExtraClient& x, uint8_t* cmd, float dtMs, int step)
     g_shadowAdsHeld[1 + x.index] = (buttons & 0x00100280) != 0; // for the local zoom prediction (p2_interp_ads=2)
     DevApplyInput(1 + x.index, &ly, &lx);
     ShadowAimInput(1 + x.index, in.pad, x.pitch, x.yaw, in.rx, in.ry, lx, ly, buttons, buttons2);
+    buttons = ShadowAimMelee(1 + x.index, cmd, buttons);
     {
         bool down = (buttons2 & kWeapNextPseudoBit) != 0;
         buttons2 &= ~kWeapNextPseudoBit;

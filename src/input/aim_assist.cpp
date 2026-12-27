@@ -4,6 +4,7 @@
 //   0x0048e580  lock-on: the view follows 60 % of the sideways motion between player and target
 //   0x0048e230  auto aim ("target assist"): the view goes to a target near the crosshair when the
 //               player starts to aim down the sights
+//   0x0048eac0  knife lunge: a target for the server to pull the player to, and the view turns to it
 // Two things keep it from working here:
 // - It is switched off in three places. 0x0048c290, which copies the playerState to the
 //   aim state, always sets the byte +0x62, and slowdown and lock-on stop when it is set. The
@@ -35,12 +36,16 @@ struct AimInput {
 };
 struct AimOutput {
     float pitch, yaw, meleeYaw;
-    uint8_t rest[8];
+    uint16_t meleeEntity; // to usercmd +0x2a, kNoEntity = no lunge
+    uint8_t meleeDist;    // to usercmd +0x2c
+    uint8_t rest[5];
 };
 static_assert(offsetof(AimInput, buttons) == 0x24 && offsetof(AimInput, localClient) == 0x2c, "engine layout");
+static_assert(offsetof(AimOutput, meleeEntity) == 0xc && offsetof(AimOutput, meleeDist) == 0xe, "engine layout");
 
 constexpr int kButtonAds = 0x280;        // usercmd bits of "aim down the sights" (controls.cpp, kBitsAds)
 constexpr int kButtonGamepad = 0x100000; // usercmd bit: the input is a gamepad
+constexpr int kButtonMelee = 0x20000000; // usercmd bit of the knife (controls.cpp, kBitsMelee)
 constexpr uint32_t kNoEntity = 0x3ff;
 
 // Fields of the aim state (engine::kAimState).
@@ -78,12 +83,16 @@ struct ShadowAim {
     float slowPitch, slowYaw, addPitch, addYaw;
     uint8_t sticky[kStickyTo - kStickyFrom];
     bool stickyValid;
+    // the knife: the button as it was, a stroke held back for one usercmd, the target for it
+    bool meleeWas, meleePending;
+    uint16_t meleeEntity;
+    uint8_t meleeDist;
     LARGE_INTEGER last;
 };
 ShadowAim g_aim[3];
 
 struct AimStats {
-    unsigned frames, targets, ads, slow, lock, snap, buttons;
+    unsigned frames, targets, ads, slow, lock, snap, lunge, buttons;
     float turned;
 } g_stats[4];
 
@@ -132,6 +141,7 @@ const UpdateView_t UpdateView = (UpdateView_t)0x0048cab0;
 typedef void(__cdecl* AimStep_t)(const AimInput*, AimOutput*);
 const AimStep_t AutoAim = (AimStep_t)0x0048e230;
 const AimStep_t LockOn = (AimStep_t)0x0048e580;
+const AimStep_t MeleeLunge = (AimStep_t)0x0048eac0;
 
 // The switch of the auto aim for the current call: the end of 0x0048e1b0 asks here.
 bool __cdecl AutoAimWanted(const AimInput* in) {
@@ -157,14 +167,16 @@ void CountStats(int player, int buttons, float dPitch, float dYaw) {
     s.slow += State<uint8_t>(kAimSlowActive) != 0;
     s.lock += State<uint32_t>(kAimLockTarget) != kNoEntity;
     s.snap += State<uint8_t>(kAimAutoActive) != 0;
+    s.lunge += State<uint32_t>(kAimMeleeTarget) != kNoEntity;
     s.turned += fabsf(dPitch) + fabsf(dYaw);
     static DWORD next[4];
     DWORD now = GetTickCount();
     if ((LONG)(now - next[player]) < 0) return;
     next[player] = now + 1000;
     Log("[aim] player %d: %u frames, %.1f targets on the screen, ads %u, slowdown %u, lock-on %u, auto aim %u, "
+        "knife target %u, "
         "turned %.2f degrees, buttons %08x",
-        player + 1, s.frames, (float)s.targets / s.frames, s.ads, s.slow, s.lock, s.snap, s.turned, s.buttons);
+        player + 1, s.frames, (float)s.targets / s.frames, s.ads, s.slow, s.lock, s.snap, s.lunge, s.turned, s.buttons);
     s = {};
 }
 
@@ -215,6 +227,35 @@ void ShadowAimInput(int slot, bool pad, float pitch, float yaw, float rx, float 
     a.rightAxis = lx;
     a.buttons = buttons;
     a.buttons2 = buttons2;
+}
+
+// The server takes the target of the lunge (0x008c2100) from the usercmd that starts the stroke. The
+// target is found in the view pass after the press, so the stroke waits for the next usercmd.
+// Without a target the engine's own usercmds carry kNoEntity; 0 would be player 1.
+int ShadowAimMelee(int slot, uint8_t* cmd, int buttons) {
+    uint16_t entity = kNoEntity;
+    uint8_t dist = 0;
+    if (slot >= 0 && slot <= 2) {
+        ShadowAim& a = g_aim[slot];
+        bool down = (buttons & kButtonMelee) != 0;
+        if (a.meleePending) {
+            a.meleePending = false;
+            buttons |= kButtonMelee; // also when the button was only tapped
+            entity = a.meleeEntity;
+            dist = a.meleeDist;
+            if (ReadIniInt(L"aim_log", 0))
+                Log("[aim] player %d: knife, target %d, distance %d", slot + 2, (int)entity, (int)dist);
+        } else if (down && !a.meleeWas && a.pad && AimAssistOn()) {
+            a.meleePending = true;
+            buttons &= ~kButtonMelee;
+        }
+        a.meleeWas = down;
+        a.meleeEntity = kNoEntity;
+        a.meleeDist = 0;
+    }
+    memcpy(cmd + 0x2a, &entity, sizeof(entity));
+    cmd[0x2c] = dist;
+    return buttons;
 }
 
 void ShadowAimSlowdown(int slot, float* pitch, float* yaw) {
@@ -295,9 +336,9 @@ void ShadowAimPass(int slot) {
     AimOutput out = {};
     out.pitch = in.pitch;
     out.yaw = in.yaw;
+    out.meleeEntity = kNoEntity;
 
-    // The steps of 0x0048ee80 without the turn by the stick (the mod's own, shadow_client.cpp)
-    // and without the lunge of the knife (its target does not reach a shadow player's usercmd).
+    // The steps of 0x0048ee80 without the turn by the stick (the mod's own, shadow_client.cpp).
     // The engine filled the view from values that are not the camera of a shadow player's pass (the
     // origin at the feet, the angles without the player's delta angles), so it gets the refdef's.
     const float* tanHalf = (const float*)(cg + kRefdefTanHalfFov);
@@ -313,6 +354,11 @@ void ShadowAimPass(int slot) {
     int weaponState = State<int>(kAimWeaponState);
     if (weaponState < 0x38 || weaponState > 0x3a) { // 0x0048ee80 leaves the steps out in these states
         AutoAim(&in, &out);
+        MeleeLunge(&in, &out);
+        if (out.meleeEntity != kNoEntity) {
+            a.meleeEntity = out.meleeEntity;
+            a.meleeDist = out.meleeDist;
+        }
         AimLockOnScope lockOn;
         LockOn(&in, &out);
     }

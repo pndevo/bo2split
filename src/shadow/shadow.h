@@ -89,6 +89,8 @@ struct AimCameraScope {                                 // these axes stand in t
 void ShadowAimInput(int slot, bool pad, float pitch, float yaw, float rx, float ry, float lx, float ly, int buttons,
                     int buttons2);
 void ShadowAimPass(int slot);
+// The target of the knife lunge into the usercmd; returns the buttons to send with it.
+int ShadowAimMelee(int slot, uint8_t* cmd, int buttons);
 void ShadowAimSlowdown(int slot, float* pitch, float* yaw);
 void ShadowAimTakeTurn(int slot, float* pitch, float* yaw);
 bool PadTurnAccel();        // the pads' turn rate has the game's run-up (look_accel)
