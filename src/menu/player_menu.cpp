@@ -292,6 +292,8 @@ void Close(int slot, const char* why) {
     Slot& s = g_slot[slot];
     if (!s.open) return;
     s.open = false;
+    if (!s.closingSince && g_p2.started && *(const int*)engine::kActiveMenu == 3 && PauseMenuOn())
+        PauseMenuOpen(slot, true); // B leads back to the entries of the pause menu
     s.prevButtons = 0;
     s.closingSince = 0;
     // The HUD menu of the root stopped taking events when the popup covered it and starts again
@@ -384,6 +386,11 @@ bool ShadowScoresOpen(int slot) {
 bool ShadowMenuHandling() {
     return g_scope >= 0;
 }
+bool ShadowOptionsOpen(int slot) {
+    if (slot < 0 || slot > 2 || !ShadowHudReady(slot)) return false;
+    Open(slot);
+    return g_slot[slot].open;
+}
 bool ShadowMenuOpen(int slot) {
     return slot >= 0 && slot <= 2 && g_slot[slot].open;
 }
@@ -452,7 +459,10 @@ void ShadowMenuFrame() {
         if (!g_p2.started) InterlockedExchange(&s.toggle, 0);
         if (!g_p2.started || g_p2.inContext) continue;
         if (InterlockedExchange(&s.toggle, 0) != 0) ShadowControlsPauseToggle();
-        if (cameUp && !s.open && ShadowHudReady(slot) && ReadIniInt(L"player_menu", 1)) Open(slot);
+        if (cameUp && PauseMenuOn() && slot + 1 < g_viewCount)
+            PauseMenuOpen(slot, false);
+        else if (cameUp && !s.open && ShadowHudReady(slot) && ReadIniInt(L"player_menu", 1))
+            Open(slot);
         if (went && s.open && !s.closingSince) {
             s.closingSince = now ? now : 1;
             s.closingNext = now;
@@ -530,6 +540,7 @@ void ShadowMenuFrame() {
         }
         if (s.closeSeen) Close(slot, "closed by the menu");
     }
+    PauseMenuFrame();
     PauseUpdate();
 }
 

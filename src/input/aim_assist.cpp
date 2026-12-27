@@ -182,8 +182,12 @@ void CountStats(int player, int buttons, float dPitch, float dYaw) {
 
 } // namespace
 
+static int g_aimPlayer; // the player whose step runs: 0 outside ShadowAimPass
+static bool AimAssistFor(int player) {
+    return ReadIniInt(L"aim_assist", 0) != 0 && PlayerAimAssist(player);
+}
 bool AimAssistOn() {
-    return ReadIniInt(L"aim_assist", 0) != 0;
+    return AimAssistFor(g_aimPlayer);
 }
 
 AimLockOnScope::AimLockOnScope() {
@@ -245,7 +249,7 @@ int ShadowAimMelee(int slot, uint8_t* cmd, int buttons) {
             dist = a.meleeDist;
             if (ReadIniInt(L"aim_log", 0))
                 Log("[aim] player %d: knife, target %d, distance %d", slot + 2, (int)entity, (int)dist);
-        } else if (down && !a.meleeWas && a.pad && AimAssistOn()) {
+        } else if (down && !a.meleeWas && a.pad && AimAssistFor(slot + 1)) {
             a.meleePending = true;
             buttons &= ~kButtonMelee;
         }
@@ -309,11 +313,12 @@ void ShadowAimPass(int slot) {
     double dt = a.last.QuadPart ? (double)(now.QuadPart - a.last.QuadPart) / (double)freq.QuadPart : 1.0;
     a.last = now;
     const uint8_t* cg = *(const uint8_t* const*)engine::kCg;
-    if (!a.pad || !cg || !State<uint8_t>(kAimReady) || !AimAssistOn() || dt <= 0.0 || dt > 0.25) {
+    if (!a.pad || !cg || !State<uint8_t>(kAimReady) || !AimAssistFor(slot + 1) || dt <= 0.0 || dt > 0.25) {
         a.stickyValid = false; // nothing from before a pause or a new match
         a.addPitch = a.addYaw = 0.0f;
         return;
     }
+    g_aimPlayer = slot + 1;
     static uint8_t saved[engine::kAimStateSize];
     memcpy(saved, (const void*)engine::kAimState, sizeof(saved));
     if (!a.stickyValid) ClearSticky(a.sticky);
@@ -373,6 +378,7 @@ void ShadowAimPass(int slot) {
     CountStats(slot + 1, in.buttons, dPitch, dYaw);
     memcpy(a.sticky, (const void*)(engine::kAimState + kStickyFrom), sizeof(a.sticky));
     memcpy((void*)engine::kAimState, saved, sizeof(saved));
+    g_aimPlayer = 0;
 }
 
 void AimAssistInstall() {

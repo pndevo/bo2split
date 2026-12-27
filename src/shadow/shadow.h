@@ -242,6 +242,16 @@ bool ShadowMenuTickBegin(int slot); // the player's profile for the tick of its 
 void ShadowMenuTickEnd();
 bool ShadowMenuHandling(); // a shadow player's menu handles an event or its root ticks right now
 extern const Detour kPlayerMenuHooks[8];
+bool ShadowOptionsOpen(int slot); // the controller options for the player, false = no HUD root
+// pause_menu.cpp (player_pause_menu=1: the entries of the pause menu for players 2 to 4; aim assist per player)
+bool PauseMenuOn();
+void PauseMenuOpen(int slot, bool fromOptions);
+bool PauseMenuHolds(int slot); // the page has the player's pad
+void PauseMenuPress(int slot, WORD button);
+void PauseMenuFrame();
+void PauseMenuDraw();
+bool PlayerAimAssist(int player); // 0 = player 1; the player's own choice, on top of aim_assist
+void SetPlayerAimAssist(int player, bool on);
 // input.cpp: input device per player (p1_pad .. p4_pad), see the file header
 constexpr int kDevAuto = -3, kDevKbm = -2, kDevNone = -1; // kDevAuto: an ini value of player 1 only
 int PlayerDevice(int player);                             // ini value of player 0..3: kDevKbm, kDevNone or a pad 0..3

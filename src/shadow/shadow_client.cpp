@@ -276,7 +276,8 @@ static void ReadPlayerInput(int player, float dtMs, PlayerInput* in) {
             st.ly = ry, st.ry = ly;
         }
     }
-    if (ShadowMenuOpen(player - 1)) st.lx = st.ly = st.rx = st.ry = 0; // the pad drives the player's menu
+    if (ShadowMenuOpen(player - 1) || PauseMenuHolds(player - 1))
+        st.lx = st.ly = st.rx = st.ry = 0; // the pad drives the player's menu
     if (DevRightStick(player, &st.rx, &st.ry, nullptr)) in->pad = true;
     auto axis = [](SHORT v) {
         float f = v / 32767.0f;

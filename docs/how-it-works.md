@@ -72,6 +72,7 @@ One module per concern, one folder per group of modules under `src/`: `core`, `e
 | `menu/steam_offline.cpp` | the Steam offline mode: sign-in byte patches, the replacement for the "Online" button, the local lobby, loading of the game's script update, the automatic menu and start |
 | `menu/lobby.cpp` | players join in the lobby: reads the pads, writes joined players into the party list, draws the hint line |
 | `menu/player_menu.cpp` | the game's controller options and the scoreboard of a shadow player in its own view: open and close, the pad as menu input, the profile copy per player, the values the pad code uses, the engine calls held back meanwhile |
+| `menu/pause_menu.cpp` | the entries of the pause menu for players 2 to 4 in their own view (`player_pause_menu`), and the aim assist choice of each player |
 | `engine/common.h`, `engine/server.h`, `engine/client.h`, `engine/ui.h`, `engine/render.h` | the addresses of the engine's globals and functions for the one supported game build, one header per engine area, each constant with a one-line comment, and a typed inline call for each engine function the mod calls |
 | `engine/offsets.h` | the offsets and sizes inside the engine's structures that the code reads: the client block, the playerState, the cgame block and the view data |
 | `shadow/shadow.h` | the structure sizes of the player modules and the declarations they share |
@@ -88,6 +89,7 @@ One module per concern, one folder per group of modules under `src/`: `core`, `e
 | `view/view_private.h` | declarations shared by the view files |
 | `shadow/cgame_swap.cpp` | the cgame block per shadow player (state, view model, skeleton handle), swapped in for its pass |
 | `hud/hud.cpp` | HUD per player: a LUI root per shadow player, score cache, client fields, visibility bits, the menu drawn in the middle, the scaled draw of a root with a menu or scoreboard, events and Lua table fields for the menus; the shadow players' recoil call |
+| `hud/draw2d.h`, `hud/draw2d.cpp` | text and rectangles in screen pixels for the lines and pages the mod draws itself, and the game's localized texts |
 | `effects/sound.cpp` | one sound listener per player, first-person fire sound for the shadow players |
 | `effects/fx.cpp` | effect culling against every player's camera |
 | `effects/gump.cpp` | TranZit area fastfiles spread over the engine's gump slots |

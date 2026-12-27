@@ -214,7 +214,7 @@ void ShadowRumbleFrame() {
     for (int slot = 0; slot < 3; slot++) {
         int pad = PlayerInputDevice(slot + 1);
         if (pad < 0 || pad > 3) continue;
-        if (!RumbleOn() || !ShadowPlayerSettings(slot).rumble || ShadowMenuOpen(slot)) continue;
+        if (!RumbleOn() || !ShadowPlayerSettings(slot).rumble || ShadowMenuOpen(slot) || PauseMenuHolds(slot)) continue;
         if (now - g_strengthTick[slot] > 250) continue;
         for (int m = 0; m < 2; m++) {
             float f = g_strength[slot][m];
