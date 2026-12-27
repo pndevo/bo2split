@@ -67,6 +67,8 @@ A device belongs to one player: when two players name the same device, the lower
 | `look_deadzone` | Part of the stick travel that does nothing. | percent | `20` |
 | `look_curve` | How stick travel becomes turn speed. | percent; 100 = linear, 150 = finer around the centre, 200 = finer still | `150` |
 | `look_ads_scale` | Turn speed while aiming down the sights, for the mouse, and for the right stick with `look_native=0`. | percent of the normal speed | `65` |
+| `aim_assist` | The aim assist of the consoles on a gamepad, for all players: slower turn on a target, and the view follows a target that moves sideways. Players 2 to 4 also get the lunge of the knife that player 1 has. | `1` on, `0` off | `0` |
+| `target_assist` | With `aim_assist=1`: aiming down the sights turns the view to a target near the crosshair. | `1` on, `0` off | `1` |
 
 ## Buttons
 
@@ -110,11 +112,14 @@ One key per pad input. The value is the number of the action the input does. All
 | `btn_start` | Start button | action number | `16` (pause and menus) |
 | `stance_hold_ms` | How long the crouch button is held to go prone, or to stand up from prone. | milliseconds | `300` |
 | `player_menu` | While the match is paused every player 2 to 4 has the game's controller options inside its own view. 0: only player 1's pause menu opens. | 0 or 1 | `1` |
+| `player_pause_menu` | While the match is paused every player 2 to 4 has the entries of the pause menu inside its own view: resume, restart level, controls (the controller options), aim assist (with `aim_assist=1`), end game. Restart and end ask first. 0: the controller options open at once. | 0 or 1 | `1` |
 | `pause_menu_in_view` | Player 1's pause menu is drawn inside player 1's view. 0: in the middle of the whole screen, across the views. | 0 or 1 | `1` |
 | `player_scores` | Holding Back on the gamepad of a player 2 to 4 shows the scoreboard inside that player's own view. | 0 or 1 | `1` |
 | `player_rumble` | The gamepads of players 2 to 4 vibrate as player 1's does. Each player can turn it off for itself with "Gamepad vibration" in its controller options. | 0 or 1 | `1` |
 
 ### Controller options of players 2 to 4
+
+With `player_pause_menu=1` they are behind the entry "Controls" of the player's pause menu, and B leads back to it. With `player_pause_menu=0` they open at once.
 
 With `player_menu=1` every player 2 to 4 gets the gamepad page of the game's own controls options in its view while the match is paused: Start on any gamepad, or Escape, pauses and opens the menus, and player 1 gets the pause menu. D-pad or left stick moves, A selects, B closes the player's own menu; Start again on any gamepad, or player 1 closing the pause menu, closes all of them and the match goes on. The page offers look inversion, stick layout (default, southpaw, legacy, legacy southpaw), button layout (default, tactical, lefty, N0M4D, charlie) and look sensitivity (1 to 14). A button layout changes which physical button does the action of which `btn_*` key: tactical swaps B and the right stick click, lefty swaps the triggers, the bumpers and the stick clicks, N0M4D is tactical with the aim button as a toggle, charlie puts the lethal grenade on the left trigger and the aim toggle on the right bumper. The look sensitivity multiplies the turn speed of the right stick; 4 (medium) is 1.0.
 
@@ -122,6 +127,7 @@ The choices are written to `bo2ss_players.ini` in the game folder, one section p
 
 | Key | Meaning | Values | Default |
 |---|---|---|---|
+| `aim_assist` | Aim assist of this player, with `aim_assist=1` in `bo2ss.ini`. Player 1 has this key too, in `[player1]`: X on its gamepad while the pause menu is open. | 1 on, 0 off | `1` |
 | `sensitivity` | Look sensitivity as a factor of the turn speed. | percent, 40 to 400 | `100` |
 | `invert` | Look inversion. | 0 or 1 | `0` |
 | `buttons` | Button layout. | 0 default, 1 tactical, 2 lefty, 3 N0M4D, 4 charlie | `0` |

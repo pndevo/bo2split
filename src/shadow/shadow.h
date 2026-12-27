@@ -66,6 +66,33 @@ void ExtraSetAngles(int index, float pitch, float yaw); // sets the pad facing o
 void ShadowSetViewKick(int slot, float pitch, float yaw);
 extern float g_viewKick[3][2];
 void ShadowSetViewLook(int slot, float fovScale, float adsFrac); // turn rate inputs of a shadow player's view
+// Aim assist (aim_assist.cpp)
+bool AimAssistOn();      // aim_assist=1
+void AimAssistInstall(); // the auto aim test of the engine
+struct AimLockOnScope {  // the engine's lock-on works while this object exists
+    AimLockOnScope();
+    ~AimLockOnScope();
+    uint8_t* dvar = nullptr;
+};
+void AimAssistViewSize(); // the size of the current pass's view in the aim state
+void AimAssistAllow();    // before the engine's aim assist runs on the aim state
+void AimAssistLogPlayer1(int buttons, float dPitch, float dYaw);
+void AimAssistDrawnCamera(int pass, const float* axis); // the view axes R_RenderScene got in this pass
+struct AimCameraScope {                                 // these axes stand in the refdef of a shadow pass's cgame block
+    AimCameraScope();
+    ~AimCameraScope();
+    float* axis = nullptr;
+    float saved[9];
+};
+// The last command of a shadow player (slot 0 = player 2), the engine's aim assist for it at the
+// end of its view pass, and what comes out: factors for the turn rate and a turn to add.
+void ShadowAimInput(int slot, bool pad, float pitch, float yaw, float rx, float ry, float lx, float ly, int buttons,
+                    int buttons2);
+void ShadowAimPass(int slot);
+// The target of the knife lunge into the usercmd; returns the buttons to send with it.
+int ShadowAimMelee(int slot, uint8_t* cmd, int buttons);
+void ShadowAimSlowdown(int slot, float* pitch, float* yaw);
+void ShadowAimTakeTurn(int slot, float* pitch, float* yaw);
 bool PadTurnAccel();        // the pads' turn rate has the game's run-up (look_accel)
 bool PadTurnOncePerFrame(); // player 1's pad turns once per frame, not once per view pass (pad_turn_once)
 
@@ -119,7 +146,7 @@ extern const Detour kViewHooks[13];
 extern const Detour kViewPsHooks[3];
 extern const Detour kViewEntityHooks[9];
 extern const Detour kViewPredictHooks[5];
-extern const Detour kViewSceneHooks[4];
+extern const Detour kViewSceneHooks[5];
 extern const BytePatch kViewLoopPatches[10];
 void EnlargeCommandBuffers();
 
@@ -215,6 +242,16 @@ bool ShadowMenuTickBegin(int slot); // the player's profile for the tick of its 
 void ShadowMenuTickEnd();
 bool ShadowMenuHandling(); // a shadow player's menu handles an event or its root ticks right now
 extern const Detour kPlayerMenuHooks[8];
+bool ShadowOptionsOpen(int slot); // the controller options for the player, false = no HUD root
+// pause_menu.cpp (player_pause_menu=1: the entries of the pause menu for players 2 to 4; aim assist per player)
+bool PauseMenuOn();
+void PauseMenuOpen(int slot, bool fromOptions);
+bool PauseMenuHolds(int slot); // the page has the player's pad
+void PauseMenuPress(int slot, WORD button);
+void PauseMenuFrame();
+void PauseMenuDraw();
+bool PlayerAimAssist(int player); // 0 = player 1; the player's own choice, on top of aim_assist
+void SetPlayerAimAssist(int player, bool on);
 // input.cpp: input device per player (p1_pad .. p4_pad), see the file header
 constexpr int kDevAuto = -3, kDevKbm = -2, kDevNone = -1; // kDevAuto: an ini value of player 1 only
 int PlayerDevice(int player);                             // ini value of player 0..3: kDevKbm, kDevNone or a pad 0..3

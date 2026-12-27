@@ -131,14 +131,13 @@ Everything works without touching a setting. To change one, start **`panel.bat`*
 
 Most changes apply while the game runs. The window edits `bo2ss.ini` in the game folder; each setting there has a comment, and a setting that is left out has its default.
 
-In a match, Start on the gamepad of a player 2 to 4 opens the game's own controller options in that player's view: look sensitivity, look inversion, stick layout and button layout, each player with values of its own. Player 1 uses the game's options as always.
+In a match, Start on the gamepad of a player 2 to 4 pauses and opens a pause menu in that player's view: resume, restart level, controls, aim assist (with `aim_assist=1`) and end game. "Controls" is the game's own page of controller options: look sensitivity, look inversion, stick layout and button layout, each player with values of its own. Player 1 uses the game's options as always.
 
 The default layout of players 2 to 4 is the one of the console version. The tables, also for keyboard and mouse, are in [docs/controls.md](docs/controls.md); every setting is described in [docs/configuration.md](docs/configuration.md).
 
 ## Known limits
 
 - The controller options of players 2 to 4 show one row that does nothing for them: "Enable gamepad" (skipped). With two views side by side the options are drawn at half size.
-- Players 2 to 4 pause the match with Start, but the entries of the pause menu (resume, restart, end game) are player 1's.
 - The keyboard and mouse layout of players 2 to 4 is fixed, and the hint texts in their halves show player 1's key names.
 - Stance changes of players 2 to 4 start a little later than player 1's.
 - In split-screen no shell casings fly from a player's own first-person weapon.

@@ -234,6 +234,7 @@ void ShadowSetViewLook(int slot, float fovScale, float adsFrac) {
 // degrees, the pad buttons and the actions held on keyboard and mouse.
 struct PlayerInput {
     float lx, ly, rx, ry, yawStep, pitchStep;
+    bool pad;
     unsigned buttons, lt, rt, kbmActs;
 };
 static void ReadPlayerInput(int player, float dtMs, PlayerInput* in) {
@@ -259,7 +260,8 @@ static void ReadPlayerInput(int player, float dtMs, PlayerInput* in) {
         BYTE lt, rt;
         SHORT lx, ly, rx, ry;
     } st = {};
-    if (dev < 0 || !pGetState || pGetState((DWORD)dev, &st) != ERROR_SUCCESS) st = {}; // no pad: neutral stick
+    in->pad = dev >= 0 && pGetState && pGetState((DWORD)dev, &st) == ERROR_SUCCESS;
+    if (!in->pad) st = {}; // no pad: neutral stick
     // The player's own controller options (player_menu.cpp). Stick layout: 1 "southpaw" swaps the
     // sticks, 2 "legacy" moves forward and turns on the left stick and strafes and looks up and
     // down on the right one, 3 is legacy with the sticks swapped.
@@ -274,8 +276,9 @@ static void ReadPlayerInput(int player, float dtMs, PlayerInput* in) {
             st.ly = ry, st.ry = ly;
         }
     }
-    if (ShadowMenuOpen(player - 1)) st.lx = st.ly = st.rx = st.ry = 0; // the pad drives the player's menu
-    DevRightStick(player, &st.rx, &st.ry, nullptr);
+    if (ShadowMenuOpen(player - 1) || PauseMenuHolds(player - 1))
+        st.lx = st.ly = st.rx = st.ry = 0; // the pad drives the player's menu
+    if (DevRightStick(player, &st.rx, &st.ry, nullptr)) in->pad = true;
     auto axis = [](SHORT v) {
         float f = v / 32767.0f;
         return (f > -0.2f && f < 0.2f) ? 0.0f : f;
@@ -352,6 +355,10 @@ static void ReadPlayerInput(int player, float dtMs, PlayerInput* in) {
                              own.sensitivity,
                          fabsf(ry) * (pitchHip + (rate(engine::kAimTurnratePitchAdsDvar, 55.0f) - pitchHip) * ads) *
                              fov * own.sensitivity};
+        float slowPitch, slowYaw; // aim assist: slower on a target
+        ShadowAimSlowdown(slot, &slowPitch, &slowYaw);
+        want[0] *= slowYaw;
+        want[1] *= slowPitch;
         //
         // The game runs this for player 1 at the start of every view pass, each time with the
         // whole frame time. With pad_turn_once that is cut to one turn per frame (predict.cpp)
@@ -391,6 +398,7 @@ static void P2FillUsercmdFromPad(uint8_t* cmd, float dtMs) {
     float lx = st.lx, ly = st.ly, rx = st.rx, ry = st.ry;
     g_p2Yaw += st.yawStep;
     g_p2Pitch += st.pitchStep;
+    ShadowAimTakeTurn(0, &g_p2Pitch, &g_p2Yaw);
     if (g_p2Pitch > 85.0f) g_p2Pitch = 85.0f;
     if (g_p2Pitch < -85.0f) g_p2Pitch = -85.0f;
     UsercmdView* u = (UsercmdView*)cmd;
@@ -406,6 +414,8 @@ static void P2FillUsercmdFromPad(uint8_t* cmd, float dtMs) {
     }
     // The ADS action's usercmd bits (kBitsAds), for the local zoom prediction (p2_interp_ads=2).
     g_shadowAdsHeld[0] = (buttons & 0x00100280) != 0;
+    ShadowAimInput(0, st.pad, g_p2Pitch, g_p2Yaw, rx, ry, lx, ly, buttons, buttons2);
+    buttons = ShadowAimMelee(0, cmd, buttons);
     // Weapon cycle: rising edge of the pseudo bit -> CG_WeapNext_f on player 2's block in the
     // next second pass (HookCgPredict); the bit never reaches the usercmd.
     {
@@ -702,12 +712,15 @@ static void ExtraFillUsercmd(ExtraClient& x, uint8_t* cmd, float dtMs, int step)
     float lx = in.lx, ly = in.ly;
     x.yaw += in.yawStep;
     x.pitch += in.pitchStep;
+    ShadowAimTakeTurn(1 + x.index, &x.pitch, &x.yaw);
     if (x.pitch > 85.0f) x.pitch = 85.0f;
     if (x.pitch < -85.0f) x.pitch = -85.0f;
     int buttons = 0, buttons2 = 0;
     ShadowControlsButtons(1 + x.index, in.buttons, in.lt, in.rt, in.kbmActs, &buttons, &buttons2);
     g_shadowAdsHeld[1 + x.index] = (buttons & 0x00100280) != 0; // for the local zoom prediction (p2_interp_ads=2)
     DevApplyInput(1 + x.index, &ly, &lx);
+    ShadowAimInput(1 + x.index, in.pad, x.pitch, x.yaw, in.rx, in.ry, lx, ly, buttons, buttons2);
+    buttons = ShadowAimMelee(1 + x.index, cmd, buttons);
     {
         bool down = (buttons2 & kWeapNextPseudoBit) != 0;
         buttons2 &= ~kWeapNextPseudoBit;

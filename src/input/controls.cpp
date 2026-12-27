@@ -367,7 +367,7 @@ void ShadowControlsButtons(int slot, unsigned padButtons, unsigned lt, unsigned 
     } else
         s.adsToggled = s.adsWasDown = false;
     acts |= DevScriptedActions(slot, now);
-    if (ShadowMenuOpen(slot)) { // the pad drives the player's menu, Start closes it
+    if (ShadowMenuOpen(slot) || PauseMenuHolds(slot)) { // the pad drives the player's menu, Start closes it
         acts &= ActBit(kActMenu);
         s.adsToggled = false;
     }

@@ -1248,6 +1248,7 @@ static void __cdecl HookFrameViewport() {
     oFrameViewport();
     ShadowMenuFrame(); // pads of the shadow players whose own menu is open, Start presses
     ShadowHudAfterFrame();
+    PauseMenuDraw();
 }
 static const uint8_t kProFrameViewport[] = {0xa1, 0xdc, 0x87, 0x34, 0x03}; // 5 bytes: mov eax, [0x033487dc]
 extern const Detour kHudFrameHook = {"full-screen 2D viewport after the views (centred menu root)",

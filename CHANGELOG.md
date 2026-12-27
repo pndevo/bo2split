@@ -6,6 +6,10 @@ To release: rename the section "Unreleased" to the new version (`## v1.2.3`), ad
 
 ## Unreleased
 
+- New: `aim_assist=1` switches on the aim assist of the consoles for every player on a gamepad. It is the game's own, which the PC version contains but does not use: the turn slows down on a target, the view follows a target that moves sideways, and aiming down the sights turns to a target near the crosshair (`target_assist=0` leaves that last part out). Players 2 to 4 also get the lunge of the knife that player 1 has. Off by default.
+- New: players 2 to 4 have the entries of the pause menu in their own view: resume, restart level, controls, end game. `player_pause_menu=0` brings back the old behaviour, where Start opens the controller options at once.
+- New: with `aim_assist=1` each player can switch the aim assist off for itself: players 2 to 4 in their pause menu, player 1 with X on its gamepad while the pause menu is open.
+
 ## v0.4.3
 
 - Fixed: on Mob of the Dead the view of player 2 could stay black for the whole match, with only the HUD on it.
