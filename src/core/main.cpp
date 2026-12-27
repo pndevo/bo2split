@@ -187,6 +187,7 @@ static void InitOnGameThread() {
             InstallDetour(d);
         for (const Detour& d : kViewPredictHooks)
             InstallDetour(d);
+        AimAssistInstall();
         for (const Detour& d : kViewSceneHooks)
             InstallDetour(d);
         for (const Detour& d : kHudHooks)

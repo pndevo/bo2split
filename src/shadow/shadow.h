@@ -66,6 +66,31 @@ void ExtraSetAngles(int index, float pitch, float yaw); // sets the pad facing o
 void ShadowSetViewKick(int slot, float pitch, float yaw);
 extern float g_viewKick[3][2];
 void ShadowSetViewLook(int slot, float fovScale, float adsFrac); // turn rate inputs of a shadow player's view
+// Aim assist (aim_assist.cpp)
+bool AimAssistOn();      // aim_assist=1
+void AimAssistInstall(); // the auto aim test of the engine
+struct AimLockOnScope {  // the engine's lock-on works while this object exists
+    AimLockOnScope();
+    ~AimLockOnScope();
+    uint8_t* dvar = nullptr;
+};
+void AimAssistViewSize(); // the size of the current pass's view in the aim state
+void AimAssistAllow();    // before the engine's aim assist runs on the aim state
+void AimAssistLogPlayer1(int buttons, float dPitch, float dYaw);
+void AimAssistDrawnCamera(int pass, const float* axis); // the view axes R_RenderScene got in this pass
+struct AimCameraScope {                                 // these axes stand in the refdef of a shadow pass's cgame block
+    AimCameraScope();
+    ~AimCameraScope();
+    float* axis = nullptr;
+    float saved[9];
+};
+// The last command of a shadow player (slot 0 = player 2), the engine's aim assist for it at the
+// end of its view pass, and what comes out: factors for the turn rate and a turn to add.
+void ShadowAimInput(int slot, bool pad, float pitch, float yaw, float rx, float ry, float lx, float ly, int buttons,
+                    int buttons2);
+void ShadowAimPass(int slot);
+void ShadowAimSlowdown(int slot, float* pitch, float* yaw);
+void ShadowAimTakeTurn(int slot, float* pitch, float* yaw);
 bool PadTurnAccel();        // the pads' turn rate has the game's run-up (look_accel)
 bool PadTurnOncePerFrame(); // player 1's pad turns once per frame, not once per view pass (pad_turn_once)
 
@@ -119,7 +144,7 @@ extern const Detour kViewHooks[13];
 extern const Detour kViewPsHooks[3];
 extern const Detour kViewEntityHooks[9];
 extern const Detour kViewPredictHooks[5];
-extern const Detour kViewSceneHooks[4];
+extern const Detour kViewSceneHooks[5];
 extern const BytePatch kViewLoopPatches[10];
 void EnlargeCommandBuffers();
 

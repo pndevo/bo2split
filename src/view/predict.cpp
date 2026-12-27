@@ -224,6 +224,7 @@ static void __cdecl HookCgSubmitInputAndView(int lc, int a, int b) {
         if (cg)
             ShadowSetViewLook(g_viewPass - 1, *(const float*)(engine::kAimState + engine::kAimStateFovTurnScale),
                               *(const float*)(cg + engine::kCgPredictedPs + engine::kPsWeaponPosFrac));
+        ShadowAimPass(g_viewPass - 1);
     }
     if (keep) {
         // p2_recoil=1: the call hands the kick angles of this frame (CG_KickAngles
@@ -285,6 +286,7 @@ bool PadTurnOncePerFrame() {
 }
 static void KeepPlayer1AimState() {
     if (!g_inRenderViews || g_viewPass != 0 || g_viewCount < 2) return;
+    AimAssistViewSize();
     memcpy(g_p1AimState, (const void*)engine::kAimState, sizeof(g_p1AimState));
     g_p1AimStateFrame = g_renderFrames;
 }
@@ -302,14 +304,15 @@ static void __cdecl HookAimPadInput(const uint8_t* in, float* out) {
     // look_accel=0: no run-up of the turn rate. The turn (0x0048d4c0) raises a growing rate by
     // aim_accel_turnrate_lerp per second while the dvar aim_accel_turnrate_enabled is set; the
     // dvar reads as off for the length of the call.
+    AimAssistAllow();
+    AimLockOnScope lockOn;
     uint8_t* accel = *(uint8_t**)engine::kAimAccelTurnrateEnabledDvar;
-    if (!accel || !accel[0x18] || PadTurnAccel()) {
-        oAimPadInput(in, out);
-        return;
-    }
-    accel[0x18] = 0;
+    bool noAccel = accel && accel[0x18] && !PadTurnAccel();
+    if (noAccel) accel[0x18] = 0;
     oAimPadInput(in, out);
-    accel[0x18] = 1;
+    if (noAccel) accel[0x18] = 1;
+    AimAssistLogPlayer1(*(const int*)(in + 0x24), out[0] - *(const float*)(in + 4),
+                        out[1] - *(const float*)(in + 0x10));
 }
 static const uint8_t kProAimPadInput[] = {0x55, 0x8b, 0x6c, 0x24, 0x0c, 0x56, 0x8b, 0x74, 0x24, 0x0c};
 // Diagnostics (p2_vm_log=N): CG_SetupViewModel 0x005379c0 (cdecl, 9 stack args, the viewmodel
