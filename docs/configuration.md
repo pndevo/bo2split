@@ -16,7 +16,7 @@ The mod reads most settings every frame, so a change in the file or in the setti
 
 | Key | Meaning | Values | Default |
 |---|---|---|---|
-| `map` | Map of the match. Read when the lobby opens. | `zm_transit` (TranZit) or the name of a DLC map you own and have installed, see below | `zm_transit` |
+| `map` | Map of the match. Read when the lobby opens. Y on a gamepad in the lobby goes through the installed DLC maps and writes this and the next two settings. | `zm_transit` (TranZit) or the name of a DLC map you own and have installed, see below | `zm_transit` |
 | `startlocation` | Start location on that map. It has to belong to the map. | see below | `transit` |
 | `gametype` | Game type. | `zclassic` (story mode of the map) or `zstandard` (Survival) | `zclassic` |
 | `auto_menu_after_ms` | The split-screen lobby opens by itself this many milliseconds after the game has started. | milliseconds; 0 = it does not, click "Online" in the main menu | `1000` |
@@ -52,8 +52,8 @@ A device belongs to one player: when two players name the same device, the lower
 
 | Key | Meaning | Values | Default |
 |---|---|---|---|
-| `split_vertical` | Split direction with two players. Three and four players use quarters. | 1 = left and right, 0 = top and bottom | `1` |
-| `layout_three_players` | Layout with three players. Choose it before the match starts. | 1 = player 1 across the top, players 2 and 3 in the bottom quarters; 0 = three quarters, the fourth one black | `1` |
+| `split_vertical` | Split direction with two players. Three and four players use quarters. X on a gamepad in the lobby changes it too. | 1 = left and right, 0 = top and bottom | `1` |
+| `layout_three_players` | Layout with three players. Choose it before the match starts; X on a gamepad in the lobby changes it while three players are in. | 1 = player 1 across the top, players 2 and 3 in the bottom quarters; 0 = three quarters, the fourth one black | `1` |
 | `fov_scale` | Field of view of the split views as a percentage of the game's own. Applies to halves and to the wide view of three players, not to quarters. | 100 = as the game sets it, 50 = the vertical field of view of the full screen; smaller = wider | `70` |
 
 ## Look and aim

@@ -57,7 +57,7 @@ The PC version of Black Ops II never shipped the split-screen the consoles had. 
 |---|---|
 | ![Three players](img/three-players.jpg) | ![Four players](img/four-players.jpg) |
 
-The split direction is `split_vertical`, the layout with three players `layout_three_players` (one wide view above two quarters, as shown, or three quarters).
+X on a gamepad in the lobby changes the layout. In `bo2ss.ini` the split direction is `split_vertical`, the layout with three players `layout_three_players` (one wide view above two quarters, as shown, or three quarters).
 
 ## Install
 
@@ -92,7 +92,7 @@ The mod writes `bo2ss.log` into the same folder. It is the file to attach to a b
 
 1. Start Black Ops II Zombies from Steam while Steam is in offline mode.
 2. The local lobby opens by itself after a moment. Do not click "Online".
-3. Choose the map in the lobby (Map, then game mode and location).
+3. Choose the map in the lobby (Map, then game mode and location). Y on a gamepad goes through the DLC maps you have installed.
 4. Other players join in the lobby: press A on a gamepad that no player uses yet, B leaves again. Player 1 is always in, on the first connected gamepad or on keyboard and mouse when there is none. If nobody joins, player 1 plays alone on the whole screen.
 5. Start the match by hand with "Start Match".
 

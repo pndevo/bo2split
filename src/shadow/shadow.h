@@ -239,6 +239,7 @@ extern const Detour kRumbleHooks[4];
 extern bool g_inPlayer1Body; // CG_Player runs for the body of player 1 in a shadow player's view
 // lobby.cpp (lobby_join=1: players join in the lobby with A on their pad, B leaves)
 bool LobbyJoinOn();
+bool LobbyListShown(); // hud.cpp: the lobby's list of players is on the screen, not a menu opened from it
 int LobbyJoined();        // players 2..4 that joined: 0..3
 int LobbyPad(int player); // pad of player 1..3 (players 2..4), -1 = not joined
 void LobbyFrame();

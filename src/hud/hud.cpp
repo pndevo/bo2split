@@ -861,6 +861,30 @@ static const uint8_t* LuiRootElement(const char* name, void* L) {
     }
     return e;
 }
+// The list of players of the lobby is the one element placed at 32, 48, 0, 1048 in its parent. It is
+// taken out of the tree while another menu (the map choice) has replaced the lobby's.
+static bool LuiFindPlayerList(const uint8_t* e, int depth) {
+    for (int n = 0; e && n < 200 && IsReadable((uintptr_t)e, 0x148); e = *(const uint8_t* const*)(e + 0xd0), ++n) {
+        const float* f = (const float*)e;
+        if (f[5] == 32.0f && f[6] == 48.0f && f[7] == 0.0f && f[8] == 1048.0f) return true;
+        if (depth < 12 && LuiFindPlayerList(*(const uint8_t* const*)(e + 0xd4), depth + 1)) return true;
+    }
+    return false;
+}
+bool LobbyListShown() {
+    static bool shown = true, seen;
+    static DWORD next;
+    DWORD now = GetTickCount();
+    if ((LONG)(now - next) < 0) return shown;
+    next = now + 50;
+    engine::LuiLock lock;
+    void* L = *(void**)engine::kLuiState;
+    const uint8_t* root = L ? LuiRootElement((const char*)(engine::kLuiRootFull + 0x8c), L) : nullptr;
+    bool found = root && LuiFindPlayerList(*(const uint8_t* const*)(root + 0xd4), 0);
+    seen = seen || found;
+    shown = found || !seen; // never found: the lines stay, as without this test
+    return shown;
+}
 static int LuiDumpElement(const uint8_t* e, int depth, int& lines) {
     int total = 0;
     for (; e && IsReadable((uintptr_t)e, 0x148); e = *(const uint8_t* const*)(e + 0xd0)) {
