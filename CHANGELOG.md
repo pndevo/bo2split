@@ -6,6 +6,10 @@ To release: rename the section "Unreleased" to the new version (`## v1.2.3`), ad
 
 ## Unreleased
 
+- New: X on a gamepad in the lobby changes the split: left and right or top and bottom with two players, one wide view or three equal ones with three. The lobby shows the current layout. The choice is kept in `bo2ss.ini`.
+- New: Y on a gamepad in the lobby goes through the DLC maps that are installed. Nothing is shown when there is none.
+- Changed: the mod's lines in the lobby are hidden while the map menu is open.
+
 ## v0.4.3
 
 - Fixed: on Mob of the Dead the view of player 2 could stay black for the whole match, with only the HUD on it.

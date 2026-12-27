@@ -4,6 +4,8 @@
 #include "engine/common.h"
 #include "engine/client.h"
 #include "engine/ui.h"
+#include "engine/server.h"
+#include "hud/draw2d.h"
 
 // Players join in the lobby (lobby_join=1).
 //
@@ -24,12 +26,13 @@ namespace {
 
 constexpr uintptr_t kMembers = engine::kParty + 0x208;
 constexpr size_t kMemberSize = 0x148;
-constexpr WORD kPadA = 0x1000, kPadB = 0x2000;
+constexpr WORD kPadA = 0x1000, kPadB = 0x2000, kPadX = 0x4000, kPadY = 0x8000;
 
 int g_joinPad[3] = {-1, -1, -1}; // pad of players 2, 3, 4
 int g_joined;                    // how many of them
 int g_written;                   // member slots 1..n this code filled
 WORD g_prev[4];
+bool g_listShown = true; // read in LobbyFrame, on the main thread
 
 struct PadState {
     DWORD packet;
@@ -92,10 +95,119 @@ void DrawLine(int lc, float x, float y, float scale, const char* text, const flo
     engine::CG_DrawTextAligned(lc, engine::kScrPlaceText, x, y, scale, scale, text, colour, 4, font);
 }
 
+void WriteIni(const wchar_t* key, const wchar_t* value) {
+    wchar_t ini[MAX_PATH];
+    lstrcpynW(ini, g_gameDir, MAX_PATH);
+    lstrcatW(ini, L"bo2ss.ini");
+    WritePrivateProfileStringW(L"bo2ss", key, value, ini);
+}
+
+// The DLC maps: Y in the lobby goes through TranZit and the maps whose file is in zone\all, which is
+// where Steam puts the maps the player owns. The lobby's own map choice shows the base game's only.
+// Without a DLC map nothing is shown and Y does nothing.
+struct Map {
+    const wchar_t *map, *location, *gametype;
+    const char* name;
+};
+const Map kMaps[] = {
+    {L"zm_transit", L"transit", L"zclassic", "TRANZIT"},   {L"zm_nuked", L"nuked", L"zstandard", "NUKETOWN"},
+    {L"zm_highrise", L"rooftop", L"zclassic", "DIE RISE"}, {L"zm_prison", L"prison", L"zclassic", "MOB OF THE DEAD"},
+    {L"zm_buried", L"processing", L"zclassic", "BURIED"},  {L"zm_tomb", L"tomb", L"zclassic", "ORIGINS"},
+};
+constexpr int kMapCount = sizeof(kMaps) / sizeof(kMaps[0]);
+unsigned InstalledMaps() { // a bit per entry; looked up once, the files do not change while the game runs
+    static unsigned mask;
+    if (mask) return mask;
+    mask = 1;
+    for (int i = 1; i < kMapCount; ++i) {
+        wchar_t path[MAX_PATH];
+        _snwprintf_s(path, _TRUNCATE, L"%lszone\\all\\%ls.ff", g_gameDir, kMaps[i].map);
+        if (GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) mask |= 1u << i;
+    }
+    Log("[lobby] installed maps: %02x", mask);
+    return mask;
+}
+const char* DvarText(uintptr_t dvar) {
+    const uint8_t* d = *(const uint8_t* const*)dvar;
+    const char* t = d ? *(const char* const*)(d + 0x18) : nullptr;
+    return t ? t : "";
+}
+int CurrentMap() { // -1 = another one (a survival place of the base map)
+    char map[64], location[64];
+    for (int i = 0; i < kMapCount; ++i) {
+        sprintf_s(map, "%ls", kMaps[i].map);
+        sprintf_s(location, "%ls", kMaps[i].location);
+        if (_stricmp(DvarText(engine::kUiMapnameDvar), map) == 0 &&
+            _stricmp(DvarText(engine::kUiZmMapStartLocationDvar), location) == 0)
+            return i;
+    }
+    return -1;
+}
+void NextMap() {
+    unsigned maps = InstalledMaps();
+    if (maps == 1) return;
+    int i = CurrentMap();
+    do
+        i = (i + 1) % kMapCount;
+    while (!(maps & (1u << i)));
+    const Map& m = kMaps[i];
+    char text[96];
+    sprintf_s(text, "%ls", m.gametype);
+    engine::SetGametype(text, 1, 0);
+    sprintf_s(text, "set ui_mapname %ls\nset ui_zm_mapstartlocation %ls\n", m.map, m.location);
+    engine::Cbuf_AddText(0, text);
+    WriteIni(L"map", m.map);
+    WriteIni(L"startlocation", m.location);
+    WriteIni(L"gametype", m.gametype);
+    LuiEvent(0, "party_joined"); // the lobby builds itself again
+    Log("[lobby] map %ls, start location %ls, game type %ls", m.map, m.location, m.gametype);
+}
+
+// The layout of the split screen: X in the lobby, kept in bo2ss.ini. Two players: split_vertical, three:
+// layout_three_players.
+const wchar_t* LayoutKey() {
+    return g_joined <= 1 ? L"split_vertical" : g_joined == 2 ? L"layout_three_players" : nullptr;
+}
+void ToggleLayout() {
+    const wchar_t* key = LayoutKey();
+    if (!key) return;
+    bool on = ReadIniInt(key, 1) == 0;
+    WriteIni(key, on ? L"1" : L"0");
+    Log("[lobby] %ls=%d", key, on);
+}
+// The setting by name and value, the key that changes it, and the two layouts as small screens.
+void DrawLayouts(float x, float y, float unit, void* font) {
+    const wchar_t* key = LayoutKey();
+    if (!key) return;
+    static const float kOn[4] = {1, 0.41f, 0.08f, 1}, kOff[4] = {0.35f, 0.35f, 0.35f, 1},
+                       kText[4] = {0.75f, 0.75f, 0.75f, 1}, kWhite[4] = {1, 1, 1, 1};
+    bool one = ReadIniInt(key, 1) != 0;
+    const char* value =
+        g_joined <= 1 ? (one ? "LEFT / RIGHT" : "TOP / BOTTOM") : (one ? "1 WIDE + 2 SMALL" : "3 EQUAL PARTS");
+    Draw2DText(x, y, 32 * unit, "SPLIT SCREEN", kWhite, font);
+    Draw2DText(x + 230 * unit, y, 32 * unit, value, kOn, font);
+    Draw2DText(x, y + 46 * unit, 26 * unit, "Press X to change", kText, font);
+    x += 230 * unit;
+    y += 44 * unit;
+    for (int i = 0; i < 2; ++i) {
+        const float* c = (i == 0) == one ? kOn : kOff;
+        const float w = 56 * unit, h = 32 * unit, gap = 2 * unit, hw = (w - gap) / 2, hh = (h - gap) / 2;
+        if (g_joined <= 1 && i == 0) { // left and right
+            Draw2DRect(x, y, hw, h, c);
+            Draw2DRect(x + hw + gap, y, hw, h, c);
+        } else {
+            Draw2DRect(x, y, g_joined == 2 && i == 1 ? hw : w, hh, c);
+            if (g_joined == 2 && i == 1) Draw2DRect(x + hw + gap, y, hw, hh, c);
+            Draw2DRect(x, y + hh + gap, g_joined <= 1 ? w : hw, hh, c);
+            if (g_joined == 2 && i == 0) Draw2DRect(x + hw + gap, y + hh + gap, hw, hh, c);
+        }
+        x += w + 14 * unit;
+    }
+}
+
 void __cdecl HookDebugDraw(int lc) {
-    if (LobbyJoinOn() && ReadIniInt(L"lobby_hint", 1) && InLobby()) {
-        void* font = *(void**)engine::kDebugFont;
-        if (!font) font = ((void*(__cdecl*)(const char*, int))0x00553940)("fonts/smallDevFont", 1);
+    if (LobbyJoinOn() && ReadIniInt(L"lobby_hint", 1) && InLobby() && g_listShown) {
+        void* font = UiFont();
         if (font) {
             static const float kBlack[4] = {0, 0, 0, 0.8f}, kWhite[4] = {0.75f, 0.75f, 0.75f, 1};
             char text[96];
@@ -111,6 +223,18 @@ void __cdecl HookDebugDraw(int lc) {
             float scale = ReadIniInt(L"lobby_hint_scale", 55) / 100.0f;
             DrawLine(lc, x + 1, y + 1, scale, text, kBlack, font);
             DrawLine(lc, x, y, scale, text, kWhite, font);
+            float unit = (float)*(const int*)engine::kVidHeight / 1080.0f;
+            float px = ReadIniInt(L"lobby_hint_x", 1068) * unit;
+            float py = (ReadIniInt(L"lobby_hint_y", 136) + g_joined * ReadIniInt(L"lobby_hint_step", 45) + 150) * unit;
+            DrawLayouts(px, py, unit, font);
+            if (InstalledMaps() != 1) {
+                int m = CurrentMap();
+                static const float kName[4] = {1, 1, 1, 1}, kValue[4] = {1, 0.41f, 0.08f, 1};
+                if (LayoutKey()) py += 100 * unit;
+                Draw2DText(px, py, 32 * unit, "DLC MAP", kName, font);
+                Draw2DText(px + 230 * unit, py, 32 * unit, m < 0 ? "..." : kMaps[m].name, kValue, font);
+                Draw2DText(px, py + 46 * unit, 26 * unit, "Press Y to change", kWhite, font);
+            }
         }
     }
     ((void(__cdecl*)(int))oDebugDraw)(lc);
@@ -141,6 +265,7 @@ void LobbyFrame() {
         memset(g_prev, 0xff, sizeof(g_prev));
         return;
     } // no edge from a button held through the match
+    g_listShown = LobbyListShown();
     int p1 = PlayerDevice(0);
     for (int pad = 0; pad < 4; ++pad) {
         PadState s = {};
@@ -148,6 +273,8 @@ void LobbyFrame() {
         WORD pressed = there ? (WORD)(s.buttons & ~g_prev[pad]) : 0;
         g_prev[pad] = there ? s.buttons : 0;
         DevLobbyPad(pad, &there, &pressed);
+        if (there && (pressed & kPadX) && g_listShown) ToggleLayout();
+        if (there && (pressed & kPadY) && g_listShown) NextMap();
         int slot = -1;
         for (int i = 0; i < g_joined; ++i)
             if (g_joinPad[i] == pad) slot = i;
