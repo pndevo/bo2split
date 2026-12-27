@@ -78,6 +78,7 @@ One module per concern, one folder per group of modules under `src/`: `core`, `e
 | `shadow/shadow_client.cpp` | the shadow clients (players 2 to 4): context switch, allocation, loopback connection, usercmd from the input device, the client frame driver and its hooks |
 | `input/input.cpp` | input device per player; the hooks that keep keyboard and mouse away from player 1 while a shadow player owns them; the hook that keeps another player's pad away from player 1 |
 | `input/controls.cpp` | pad layout of the shadow players (actions per button, the button layouts of the controller options, stance, dive, action slots; state per player), their fixed keyboard layout, pad button names in their hint texts |
+| `input/aim_assist.cpp` | the game's own aim assist on gamepads (`aim_assist`): switched on for player 1, and called for every shadow player at the end of its view pass |
 | `view/view.cpp` | the extra views: view rectangles, viewport setup, the draw passes and their per-pass state, the view hook table, the byte patches of the view loop |
 | `view/playerstate.cpp` | the shadow player's player state swapped into the cgame for its pass, its interpolation between snapshots, the re-apply after the engine's prediction |
 | `view/predict.cpp` | the cgame's prediction and input hooks while a shadow pass runs, weapon cycling of the shadow players |

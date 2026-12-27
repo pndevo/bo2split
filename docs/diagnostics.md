@@ -255,6 +255,7 @@ These write extra lines to `bo2ss.log` or change how the mod reads the file. All
 | `ini_cache` | `1` | 0 reads the file on every lookup instead of keeping the values in memory. Slower; for comparing frame rates. |
 | `list_scripts` | `0` | Lists the loaded script assets in the lobby, and the ones that are missing. |
 | `p_input_log` | `0` | Once a second, why keyboard and mouse do or do not reach the player that owns them (`[input]`). |
+| `aim_log` | `0` | Once a second and player, what the aim assist did (`[aim]`): targets on the screen, frames with slowdown, lock-on and auto aim. |
 | `p2_snap_diff` | `0` | N reports of the entities in player 1's and player 2's snapshot of the same server time (`[snap]`). |
 | `p2_ps_diff` | `0` | Once per match, the values that differ between player 1's and player 2's state. |
 | `p2_scene_log` | `0` | N lines (`[scene]`) when the entity count of the second view jumps or its camera is far from player 2. |

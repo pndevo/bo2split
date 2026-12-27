@@ -280,11 +280,34 @@ static int __cdecl HookCullBoxLastView(const float* mins, const float* maxs, int
     }
     return oCullBoxLastView(mins, maxs, lc);
 }
+// The same test for a point, R_CullPointAgainstLastView 0x0040fda0(lc, point, -radius). The aim
+// assist collects its targets with it (0x004e8460), so with several views a player was only given
+// the zombies in the view of another player. Its two calls test against the camera of the pass
+// itself instead, from the refdef: tanHalfFov at cg+0x4d8b0, origin +0x4d8c4, axes +0x4d8d4.
+typedef int(__cdecl* CullPointLastView_t)(int, const float*, float);
+static CullPointLastView_t oCullPointLastView;
+static int __cdecl HookCullPointLastView(int lc, const float* point, float minusRadius) {
+    uintptr_t ret = (uintptr_t)_ReturnAddress();
+    bool aim = ret == 0x004e84e9 || ret == 0x0048f3a5;
+    const uint8_t* cg = *(const uint8_t* const*)engine::kCg;
+    if (!aim || !cg || !g_p2.started || !g_inRenderViews || lc != 0) return oCullPointLastView(lc, point, minusRadius);
+    const float* tanHalf = (const float*)(cg + 0x4d8b0);
+    const float* org = (const float*)(cg + 0x4d8c4);
+    const float* axis = (const float*)(cg + 0x4d8d4); // forward, left, up
+    float r = -minusRadius, d[3] = {point[0] - org[0], point[1] - org[1], point[2] - org[2]}, v[3];
+    for (int i = 0; i < 3; ++i)
+        v[i] = d[0] * axis[i * 3] + d[1] * axis[i * 3 + 1] + d[2] * axis[i * 3 + 2];
+    for (int i = 0; i < 2; ++i) // the side planes, moved out by the radius
+        if (fabsf(v[i + 1]) > v[0] * tanHalf[i] + r * sqrtf(1.0f + tanHalf[i] * tanHalf[i])) return 1;
+    return v[0] < -r;
+}
+static const uint8_t kProCullPointLastView[] = {0x8b, 0x44, 0x24, 0x04, 0x69, 0xc0, 0x60, 0x03, 0x00, 0x00};
 static const uint8_t kProCullBoxLastView[] = {0x8b, 0x44, 0x24, 0x0c, 0x8b, 0x54, 0x24, 0x08};
 typedef int(__cdecl* RenderScene_t)(int*);
 static RenderScene_t oRenderScene;
 static int __cdecl HookRenderScene(int* refdef) {
     if (g_inRenderViews && ReadIniInt(L"p2_view", 1)) ShadowApplyCamera(refdef);
+    if (g_inRenderViews) AimAssistDrawnCamera(g_viewPass, (const float*)(refdef + 0x11));
     // p_cam_far_log=N (diagnostic): N lines, each for a shadow pass whose camera is more than
     // 100 units (in the plane) from the place of the pass's player. The camera of a pass belongs
     // at its player's eyes; a line here means the pass ran on another player's state.
@@ -515,6 +538,8 @@ static const uint8_t kProRenderScene[] = {0xa1, 0x30, 0x50, 0x4c, 0x03, 0x50};
 const Detour kViewSceneHooks[] = {
     {"actor cull against the last view (each pass against its own camera)", 0x0040fd70, kProCullBoxLastView,
      sizeof(kProCullBoxLastView), (void*)HookCullBoxLastView, (void**)&oCullBoxLastView},
+    {"aim target cull against the last view (each pass against its own camera)", 0x0040fda0, kProCullPointLastView,
+     sizeof(kProCullPointLastView), (void*)HookCullPointLastView, (void**)&oCullPointLastView},
     {"CG_DrawView scene submit (viewports, player 2 camera)", 0x00545900, kProDrawSceneFinal,
      sizeof(kProDrawSceneFinal), (void*)HookDrawSceneFinal, (void**)&oDrawSceneFinal},
     {"R_RenderScene (player 2 camera before the copy)", 0x0041baf0, kProRenderScene, sizeof(kProRenderScene),

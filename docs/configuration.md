@@ -67,6 +67,8 @@ A device belongs to one player: when two players name the same device, the lower
 | `look_deadzone` | Part of the stick travel that does nothing. | percent | `20` |
 | `look_curve` | How stick travel becomes turn speed. | percent; 100 = linear, 150 = finer around the centre, 200 = finer still | `150` |
 | `look_ads_scale` | Turn speed while aiming down the sights, for the mouse, and for the right stick with `look_native=0`. | percent of the normal speed | `65` |
+| `aim_assist` | The aim assist of the consoles on a gamepad, for all players: slower turn on a target, and the view follows a target that moves sideways. Players 2 to 4 also get the lunge of the knife that player 1 has. | `1` on, `0` off | `0` |
+| `target_assist` | With `aim_assist=1`: aiming down the sights turns the view to a target near the crosshair. | `1` on, `0` off | `1` |
 
 ## Buttons
 

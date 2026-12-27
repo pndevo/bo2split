@@ -350,6 +350,7 @@ typedef void(__cdecl* CgAddPlayerExtras_t)(int);
 static CgAddPlayerExtras_t oCgAddPlayerExtras;
 static void __cdecl HookCgAddPlayerExtras(int lc) {
     ShadowEntClientNumBegin();
+    AimCameraScope camera; // it collects the targets of the aim assist
     oCgAddPlayerExtras(lc);
     ShadowEntClientNumEnd();
 }

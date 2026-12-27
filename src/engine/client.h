@@ -86,6 +86,7 @@ constexpr uintptr_t kAimTurnratePitchAdsDvar = 0x00f85e64;     // dvar* aim_turn
 constexpr uintptr_t kAimTurnratePitchDvar = 0x00f863b8;        // dvar* aim_turnrate_pitch
 constexpr uintptr_t kAimTurnrateYawAdsDvar = 0x00f863d8;       // dvar* aim_turnrate_yaw_ads
 constexpr uintptr_t kAimAccelTurnrateLerpDvar = 0x00f86408;    // dvar* aim_accel_turnrate_lerp
+constexpr uintptr_t kAimLockonEnabledDvar = 0x00f863d4;        // dvar* aim_lockon_enabled (bool)
 constexpr uintptr_t kAimState = 0x00f86420;                    // aim state of local client 0
 constexpr size_t kAimStateSize = 0x12d0;                       // bytes of aim state per local client
 constexpr size_t kAimStateFovTurnScale =
