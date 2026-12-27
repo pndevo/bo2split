@@ -6,6 +6,8 @@ To release: rename the section "Unreleased" to the new version (`## v1.2.3`), ad
 
 ## Unreleased
 
+- Changed: on TranZit the mod keeps the last four areas loaded instead of two, so an area is not unloaded right after the players left it. The game crashed once at such a moment.
+
 ## v0.4.3
 
 - Fixed: on Mob of the Dead the view of player 2 could stay black for the whole match, with only the HUD on it.

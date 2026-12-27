@@ -19,9 +19,11 @@
 // boxes or not at all, in both halves. The
 // requests all arrive in the first pass on player 1's cgame block (the script threads run
 // there, whichever pass noticed the change), so the caller does not tell whose gump it is.
-// Here the slot is chosen by name instead: p2_gump = number of slots used as a cache (2 by
-// default, up to 4). A gump that is already in a slot keeps it, a new one takes an empty
+// Here the slot is chosen by name instead: p2_gump = number of slots used as a cache (4 by
+// default, all the engine has). A gump that is already in a slot keeps it, a new one takes an empty
 // slot or the one whose gump was asked for longest ago. The load itself stays the engine's.
+// Fewer slots replace an area sooner after the players left it: with 2 the game crashed once in a
+// worker (0x0045a4c9) 12 ms after the diner took the slot of the bus station.
 namespace {
 typedef const char*(__cdecl* Va_t)(const char* fmt, ...);
 typedef int(__cdecl* GetCmdLocalClient_t)();
@@ -32,7 +34,7 @@ char g_slotName[4][64];
 DWORD g_slotTick[4];
 
 int GumpSlot(int slot, const char* name) {
-    int n = ReadIniInt(L"p2_gump", 2);
+    int n = ReadIniInt(L"p2_gump", 4);
     if (n <= 0 || slot != 0) return slot;
     if (n > 4) n = 4;
     DWORD now = GetTickCount();
