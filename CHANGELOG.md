@@ -6,6 +6,8 @@ To release: rename the section "Unreleased" to the new version (`## v1.2.3`), ad
 
 ## Unreleased
 
+- Fixed: on TranZit the game could crash when the players came to another area, for example the diner or the farm (access violation at 0045a4c9 in the log). The game had reserved memory for one area only, while the mod keeps two loaded.
+
 ## v0.4.3
 
 - Fixed: on Mob of the Dead the view of player 2 could stay black for the whole match, with only the HUD on it.
