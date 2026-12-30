@@ -19,24 +19,25 @@
 // boxes or not at all, in both halves. The
 // requests all arrive in the first pass on player 1's cgame block (the script threads run
 // there, whichever pass noticed the change), so the caller does not tell whose gump it is.
-// Here the slot is chosen by name instead: p2_gump = number of slots used as a cache (4 by
-// default, all the engine has). A gump that is already in a slot keeps it, a new one takes an empty
+// Here the slot is chosen by name instead: p2_gump = number of slots used as a cache (2 by
+// default, up to 4). A gump that is already in a slot keeps it, a new one takes an empty
 // slot or the one whose gump was asked for longest ago. The load itself stays the engine's.
-// Fewer slots replace an area sooner after the players left it: with 2 the game crashed once in a
-// worker (0x0045a4c9) 12 ms after the diner took the slot of the bus station.
 namespace {
 typedef const char*(__cdecl* Va_t)(const char* fmt, ...);
 typedef int(__cdecl* GetCmdLocalClient_t)();
 constexpr uintptr_t kVa = 0x0075e360, kGetCmdLocalClient = 0x006be220;
+constexpr uintptr_t kGumpSlotCount = 0x01207994; // slots the engine has memory for, 0 = none reserved yet
 constexpr int kClientScripts = 1; // script instance of the client scripts
 
 char g_slotName[4][64];
 DWORD g_slotTick[4];
 
 int GumpSlot(int slot, const char* name) {
-    int n = ReadIniInt(L"p2_gump", 4);
+    int n = ReadIniInt(L"p2_gump", 2);
     if (n <= 0 || slot != 0) return slot;
     if (n > 4) n = 4;
+    int reserved = *(const int*)kGumpSlotCount; // p2_gump raised during a match counts from the next one
+    if (reserved && n > reserved) n = reserved;
     DWORD now = GetTickCount();
     int to = -1;
     for (int i = 0; i < n; ++i)
@@ -123,7 +124,36 @@ static void __cdecl HookScrHideGump() {
 }
 static const uint8_t kProScrHideGump[] = {0xf3, 0x0f, 0x10, 0x05, 0x68, 0xa2, 0xb0, 0x00}; // movss xmm0, [0x00b0a268]
 
+// The memory of the gump slots. The engine reserves it when the first gump of a map loads
+// (0x00582d50): one block per memory type, of the size that gump asks for times the number of slots
+// (0x01207994), and that number is the slot of this first gump + 1. The first gump goes to slot 0, so
+// there is memory for one slot (TranZit: 5.75 MB), while p2_gump uses up to four. The gumps in slots 1 to
+// 3 then lay behind the reserved memory, slots 2 and 3 of the small first block even on the start of
+// slot 0. And the engine looks at that many slots only: as soon as slot 0 was flushed at the end of a
+// match it gave the memory up and no longer found the gumps in the others, which stayed loaded into the
+// next match. The map then linked to their models without the in-use mark (0x00597c50 sets it for a model
+// that is not there yet), and the first flush freed models the map still draws: access violation at
+// 0x0045a4c9, on TranZit seen on arrival at the diner and the farm. Measured in the second match
+// after a flush: 490 static models pointed to 74 freed models. So the number is set before the
+// memory is reserved.
+static void* oGumpAlloc;
+static int __cdecl HookGumpAlloc(int a, int b, int c, int d, int e) {
+    int& slots = *(int*)kGumpSlotCount;
+    if (!slots) {
+        int n = ReadIniInt(L"p2_gump", 2);
+        if (n > 4) n = 4;
+        if (n > 1) {
+            slots = n;
+            Log("[gump] memory reserved for %d slots", n);
+        }
+    }
+    return ((int(__cdecl*)(int, int, int, int, int))oGumpAlloc)(a, b, c, d, e);
+}
+static const uint8_t kProGumpAlloc[] = {0x8b, 0x0d, 0x48, 0x72, 0xc8, 0x00}; // mov ecx, [0x00c87248]
+
 const Detour kGumpHooks[] = {
+    {"DB_AllocGumpMemory (memory for every gump slot in use)", 0x00582d50, kProGumpAlloc, sizeof(kProGumpAlloc),
+     (void*)HookGumpAlloc, &oGumpAlloc},
     {"CScr_LoadGump (gump slots as a cache)", 0x0050bf40, kProScrGump, sizeof(kProScrGump), (void*)HookScrLoadGump,
      &oScrLoadGump},
     {"CScr_FlushGump (gump slots as a cache)", 0x0050c070, kProScrGump, sizeof(kProScrGump), (void*)HookScrFlushGump,
